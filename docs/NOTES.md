@@ -22,3 +22,10 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Some home routers (e.g. Spectrum Security Shield) block WebRTC entirely; relay can't fix it. Players there may need mobile data.
 - Narration is recorded mp3s keyed by id (Viper supplies files; we wire them).
 - DECIDED (Viper): reuse Brummy's card sfx (lift_1-3, down_1-3, shuffle_1-4) copied into public/audio/sfx/. The turn 'ding' is synthesized in WebAudio (no asset).
+
+## Narration scheme (decided with Viper)
+- Stitched clips: [player_N] + [predicate] (+ optional suit/team clip). Seat numbers, not nicknames (names can't be spoken).
+- NO "you" clip: TTS "You" came out with finished intonation and didn't stitch to predicates. Everyone is "Player N".
+- Your own turn = the synthesized ding (+ highlighted seat). If a spoken "your turn" is ever wanted, record it as one full clip.
+- Voice clips queue in order; trim silence tightly and add a small gap/overlap in code if sentences sound choppy.
+- Exact clip list (ids + sentences) to be written once rules/events are final.

@@ -12,3 +12,12 @@
 
 ## Status
 See DESIGN.md for rules and architecture. Waiting on: look and feel, bot difficulty, chat.
+
+## Brummy reference (ViperLuna/Brummy, read-only reference; all work happens in this repo)
+Reusable ideas: `src/net/` (PeerJS transport, host-authoritative session, per-seat private views, disconnect/rejoin, host resume),
+`src/sounds.ts` + `src/audio.ts` + splash tap-to-start (audio unlock), sfx files (lift/down/shuffle), chat, turn timer, PWA files,
+deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo.
+- Brummy's drag code switches sort to "mine" after an 8px move. Euchre must only switch if the card lands in a DIFFERENT slot.
+- Same Metered credential is already in Brummy's public repo; if quota is ever abused, rotate it and update both projects.
+- Some home routers (e.g. Spectrum Security Shield) block WebRTC entirely; relay can't fix it. Players there may need mobile data.
+- Narration is recorded mp3s keyed by id (Viper supplies files; we wire them).

@@ -18,7 +18,7 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 ## Predicates after a player
 | id | Reads as |
 |---|---|
-| `is_dealing` | Player 2 **is dealing** |
+| `is_dealing` | Player 2 **is dealing** (in; copied from Brummy, same voice) |
 | `has_passed` | Player 3 **has passed** |
 | `ordered_it_up` | Player 4 **ordered it up** (in) |
 | `has_called` | Player 1 **has called** (round 2; followed by the trump sentence) (in) |
@@ -29,7 +29,7 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 ## Standalone lines
 | id | Reads as |
 |---|---|
-| `everyone_passed` | Everyone passed. Redeal. |
+| `everyone_passed` | Everyone passed. (then "Player N is dealing." follows on its own; only plays with stick-the-dealer off) |
 | `trump_is_broken` | Trump has been broken. |
 
 ## After a team (scored hands read by what they took)
@@ -49,5 +49,5 @@ Hand results are one or two sentences: WHAT happened, then the POINTS it earned 
 Sentences play only when every clip in them exists (a clip marked optional in code, like the suit after "has called", is skipped if missing), so missing predicates keep things silent instead of saying a bare "Player 3".
 A lone call is two sentences: "Player 3 has ordered it up." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-Total planned: 27 clips; 21 are in.
+Total planned: 27 clips; 22 are in.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

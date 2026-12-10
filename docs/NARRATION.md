@@ -1,6 +1,10 @@
 # Narration clips (provisional: Viper records, Chloe wires)
 
-Files go in `public/audio/narration/<id>.mp3`. Narration is stitched: **[player/team] + [predicate] (+ [suit])**.
+**Workflow:** drop your raw clips in `audio-src/narration/<id>.mp3`, then run `npm run audio`. It trims dead air, matches every clip to -20 LUFS, and writes the game-ready files to `public/audio/narration/` (that folder is what gets deployed; don't edit it by hand). `npm run audio -- --target -18` changes the level; `npm run audio -- player_3` does one clip.
+
+Status: `player_1`..`player_4` are in (copied from Brummy, same voice), trimmed and levelled.
+
+Files are loaded as `<id>.mp3`. Narration is stitched: **[player/team] + [predicate] (+ [suit])**.
 No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. Trim silence tight; the code adds the gap.
 
 ## Subjects

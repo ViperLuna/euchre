@@ -47,6 +47,17 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
 - Viper's Rummy game already has working drag-to-reorder; if that repo is attached we reuse its approach.
 - Pending Viper details: hand/drag design, narration format, sound assets.
 
+## Layout and visuals (from Viper, collaborative)
+- Single table view: felt table on top, your hand fixed at the bottom. No per-player screens.
+- Other players shown as card-back fans + counts (name tag, dealer chip, going-alone marker, dimmed sit-out partner).
+  Desktop: full fans. Mobile: setting "Show opponents' cards", default compact count badge; revisit after real-device test.
+- Card flight: curved path toward center, slow ease-out, 360 (or 180) spin, lands in its own quadrant near center, never stacked.
+  Landing offset + final tilt are random-looking but SEEDED (hash of hand/trick/seat) so all clients match; tilt capped ~12deg, always readable.
+  Cosmetic only, never in game state. After a trick, cards sweep to the winner. "Last trick" peek button.
+- Settings split. Table rules (host, locked at start). Personal (local): score style (numbers or traditional two-card keeper),
+  opponent cards, hand sort, volume/mute.
+- Two-card score keeper: Viper to specify the exact method (cards/overlap per win target); else standard method + mock-up first.
+
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).
 - Bot difficulty levels (default: one decent bot first).

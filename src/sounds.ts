@@ -73,15 +73,16 @@ export function ding(): void {
   });
 }
 
-// ---- narration: clips play one after another. A sentence plays only if EVERY clip in it exists, so a half-recorded set
-// stays silent instead of saying a bare "Player 3". '|' in a list is a short pause between two sentences.
+// ---- narration: clips play one after another. A sentence plays only if every REQUIRED clip in it exists, so a half-recorded
+// set stays silent instead of saying a bare "Player 3". An id starting with '?' is optional: spoken if the file exists,
+// skipped if not. '|' in a list is a short pause between two sentences.
 import { PAUSE } from './narration';
 interface Sentence { clips: string[]; ready: Promise<boolean> }
 let voiceQueue: Sentence[] = [];
 let speaking = false;
 export function speak(clips: string[]): void {
   if (!ctx || ctx.state !== 'running' || audioPrefs.muted || !audioPrefs.narration || audioPrefs.voice <= 0 || clips.length === 0) return;
-  const ready = Promise.all(clips.filter((c) => c !== PAUSE).map((id) => load(`${base}audio/narration/${id}.mp3`))).then((all) => all.every((b) => b !== null));
+  const ready = Promise.all(clips.filter((c) => c !== PAUSE).map((id) => load(`${base}audio/narration/${id.replace('?', '')}.mp3`).then((b) => b !== null || id.startsWith('?')))).then((all) => all.every(Boolean));
   if (voiceQueue.length > 4) voiceQueue = voiceQueue.slice(-2); // never fall far behind the game
   voiceQueue.push({ clips, ready });
   if (!speaking) void drain();
@@ -93,9 +94,9 @@ async function drain(): Promise<void> {
     if (!(await sentence.ready)) continue;
     for (const id of sentence.clips) {
       if (id === PAUSE) { await new Promise((r) => window.setTimeout(r, 320)); continue; }
-      const b = await load(`${base}audio/narration/${id}.mp3`);
+      const b = await load(`${base}audio/narration/${id.replace('?', '')}.mp3`);
       if (!b) continue;
-      (window as unknown as { __voiceLog?: string[] }).__voiceLog?.push(id);
+      (window as unknown as { __voiceLog?: string[] }).__voiceLog?.push(id.replace('?', ''));
       await new Promise<void>((res) => {
         playBuffer(b, audioPrefs.voice, res);
         window.setTimeout(res, b.duration * 1000 + 300);

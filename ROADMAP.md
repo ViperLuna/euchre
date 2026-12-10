@@ -10,6 +10,7 @@
 - Settings: opponent cards (auto/on/off), speed, sound.
 
 - Fixed: cards already on the table no longer re-pose when the 4th card lands (pose seeded by a display-side trick counter). Last card auto-plays.
+- Fixed: watch mode with hands hidden drew the bottom seat's card backs on top of Player 3's; hide/show now flips cards in place.
 
 ## Next
 1. Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume.

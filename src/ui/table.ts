@@ -39,6 +39,8 @@ interface Item {
   x: number; y: number; rot: number; scale: number; z: number;
   opacity?: number;
   dim?: boolean; glow?: boolean; mine?: boolean; snap?: boolean; toss?: boolean;
+  /** set for cards in another seat's hand, so a hide/show toggle can reuse the same element and flip it in place */
+  seat?: number;
 }
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -188,6 +190,7 @@ export class Table {
         scale: 1, z: 100 + i, mine: viewer !== null,
         dim: myTurnPlay && !v.legal.includes(card),
         glow: lifted,
+        ...(viewer === null ? { seat: 3 } : {}),
       };
       if (dragging) { it.x = ui.drag!.x; it.y = ui.drag!.y; it.rot = 0; it.z = 1000; it.snap = true; it.scale = 1.08; }
       items.push(it);
@@ -201,16 +204,17 @@ export class Table {
       const faces = reveal ? sortHand(reveal[seat], 'suit', trump, []) : null;
       if (m.oppS <= 0) continue;
       const s = m.oppS;
-      const stepO = Math.min(m.cw * s * 0.5, ((rel === 2 ? this.W * 0.55 : this.H * 0.3)) / Math.max(count, 1));
+      const stepO = Math.min(m.cw * s * 0.5, ((rel === 2 || rel === 0 ? this.W * 0.55 : this.H * 0.3)) / Math.max(count, 1));
       for (let i = 0; i < count; i++) {
         const mid = (count - 1) / 2;
         const off = (i - mid) * stepO;
         let x: number, y: number, rot: number;
         if (rel === 2) { x = this.W / 2 + off; y = 6 + (m.ch * s) / 2; rot = 0; }
+        else if (rel === 0) { x = this.W / 2 + off; y = this.H - 10 - (m.ch * s) / 2; rot = 0; } // bottom seat with nobody sitting there (watch mode)
         else if (rel === 1) { x = 8 + (m.ch * s) / 2; y = m.cy + off; rot = 90; }
         else { x = this.W - 8 - (m.ch * s) / 2; y = m.cy + off; rot = -90; }
         const card = faces ? faces[i] : null;
-        items.push({ key: card !== null ? `c${card}` : `b${seat}.${i}`, card, down: card === null, x, y, rot, scale: s, z: 10 + i });
+        items.push({ key: card !== null ? `c${card}` : `b${seat}.${i}`, card, down: card === null, x, y, rot, scale: s, z: 10 + i, seat });
       }
     }
 
@@ -252,6 +256,14 @@ export class Table {
     const spawn = this.seatAnchor(dealerRel, m);
     const seen = new Set<string>();
     let spawnIdx = 0;
+    // hiding / showing hands swaps card-backs for faces: reuse the old elements so they flip in place instead of flying in from the dealer
+    const wanted = new Set(items.map((i) => i.key));
+    for (const it of items) {
+      if (it.seat === undefined || this.els.has(it.key)) continue;
+      for (const [k, e] of this.els) {
+        if (!wanted.has(k) && e.dataset.seat === String(it.seat)) { this.rekey(k, it.key); break; }
+      }
+    }
     for (const it of items) {
       seen.add(it.key);
       let el = this.els.get(it.key);
@@ -273,6 +285,7 @@ export class Table {
         el.dataset.card = String(it.card);
         this.fillFace(el, it.card);
       }
+      if (it.seat !== undefined) el.dataset.seat = String(it.seat); else delete el.dataset.seat;
       el.classList.toggle('down', it.down);
       el.classList.toggle('dim', !!it.dim);
       el.classList.toggle('glow', !!it.glow);
@@ -317,7 +330,8 @@ export class Table {
       else if (m.oppS <= 0 && seat !== v.viewer && v.phase !== 'handOver') sub = `${v.handCounts[seat]} card${v.handCounts[seat] === 1 ? '' : 's'}`;
       t.innerHTML = `${parts.join('')}${sub ? `<small>${sub}</small>` : ''}`;
       let x: number, y: number;
-      if (rel === 0) { x = Math.max(58, this.W * 0.1); y = m.handTop - 6; }
+      if (rel === 0 && v.viewer === null) { x = this.W / 2; y = this.H - 10 - (m.oppS > 0 ? m.ch * m.oppS : 0) - 16; }
+      else if (rel === 0) { x = Math.max(58, this.W * 0.1); y = m.handTop - 6; }
       else if (rel === 2) { x = this.W / 2; y = m.topBottom + 16; }
       else {
         const half = m.oppS > 0 ? Math.min(m.cw * m.oppS * 0.5 * 2.5, this.H * 0.15) : 0;

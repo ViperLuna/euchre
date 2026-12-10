@@ -2,7 +2,7 @@
 
 **Workflow:** drop your raw clips in `audio-src/narration/<id>.mp3`, then run `npm run audio`. It trims dead air, matches every clip to -20 LUFS, and writes the game-ready files to `public/audio/narration/` (that folder is what gets deployed; don't edit it by hand). `npm run audio -- --target -18` changes the level; `npm run audio -- player_3` does one clip.
 
-Status: `player_1`..`player_4` are in (copied from Brummy, same voice), trimmed and levelled.
+Everything in `audio-src/` is processed the same way (trimmed, levelled to -20 LUFS).
 
 Files are loaded as `<id>.mp3`. Narration is stitched: **[player/team] + [predicate] (+ [suit])**.
 No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. Trim silence tight; the code adds the gap.
@@ -29,7 +29,7 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 ## Standalone lines
 | id | Reads as |
 |---|---|
-| `everyone_passed` | Everyone passed. (then "Player N is dealing." follows on its own; only plays with stick-the-dealer off) |
+| `everyone_passed` (in) | Everyone passed. (then "Player N is dealing." follows on its own; only plays with stick-the-dealer off) |
 | `trump_is_broken` | Trump has been broken. |
 
 ## After a team (scored hands read by what they took)
@@ -47,7 +47,12 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 Hand results are one or two sentences: WHAT happened, then the POINTS it earned (normal hand = just "takes the point").
 
 Sentences play only when every clip in them exists (a clip marked optional in code, like the suit after "has called", is skipped if missing), so missing predicates keep things silent instead of saying a bare "Player 3".
-A lone call is two sentences: "Player 3 has ordered it up." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
+A lone call is extra sentences: "Player 3 ordered it up." (pause) "Hearts are trump." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-Total planned: 27 clips; 22 are in.
+## Status: 23 of 27 clips are in
+In: `player_1`..`player_4`, `team_1`, `team_2`, `is_dealing`, `ordered_it_up`, `has_called`, `is_going_alone`, `everyone_passed`,
+`spades_are_trump` `hearts_are_trump` `diamonds_are_trump` `clubs_are_trump`, `takes_the_point`, `takes_two_points`, `takes_all_five_tricks`,
+`takes_four_points`, `has_been_euchred`, `is_in_the_barn`, `has_joined_the_barn`, `has_won_the_game`.
+
+Still to record (4): `has_passed`, `is_stuck` (stick the dealer: dealer must call), `is_sitting_out` (partner of a lone caller), `trump_is_broken`.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

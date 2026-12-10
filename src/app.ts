@@ -161,14 +161,13 @@ export class App {
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
       case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_is_broken'] } : { text: '', clips: [] };
       case 'handOver': {
-        const t = `team_${ev.result.scoringTeam + 1}`;
-        const clip = ev.result.euchred ? 'has_been_euchred' : ev.result.march ? 'takes_all_five' : 'takes_the_hand';
-        const who = ev.result.euchred ? ev.result.makerTeam : ev.result.scoringTeam;
-        const clips = [`team_${who + 1}`, clip];
+        // "Team N" + "takes the point / two points / four points"
+        const r = ev.result;
+        const pts = ({ 1: 'takes_the_point', 2: 'takes_two_points', 4: 'takes_four_points' } as Record<number, string>)[r.points];
+        const clips = pts ? [`team_${r.scoringTeam + 1}`, pts] : [];
         const barn = ev.scores.findIndex((sc) => sc === v.rules.pointsToWin - 1);
         if (barn >= 0 && !this.wasInBarn(barn)) clips.push(`team_${barn + 1}`, 'is_in_the_barn');
-        void t;
-        return { text: this.resultText(ev.result), clips };
+        return { text: this.resultText(r), clips };
       }
       case 'gameOver': return { text: `Team ${ev.winner + 1} wins the game!`, clips: [`team_${ev.winner + 1}`, 'wins_the_game'] };
       default: return { text: '', clips: [] };

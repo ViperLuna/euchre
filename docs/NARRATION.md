@@ -30,14 +30,18 @@ No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. T
 | `everyone_passed` | Everyone passed. Redeal. |
 | `trump_is_broken` | Trump has been broken. |
 
-## Predicates after a team
-| id | Reads as |
-|---|---|
-| `takes_the_hand` | Team 1 **takes the hand** |
-| `takes_all_five` | Team 2 **takes all five** (march) |
-| `has_been_euchred` | Team 1 **has been euchred** |
-| `is_in_the_barn` | Team 2 **is in the barn** |
-| `wins_the_game` | Team 1 **wins the game** |
+## After a team (scored hands read by points, not by hand type)
+| id | Reads as | Status |
+|---|---|---|
+| `takes_the_point` | Team 1 **takes the point** (1 point: a normal hand, or a euchre with the 2-point rule off) | in |
+| `takes_two_points` | Team 2 **takes two points** (a march, or a euchre) | in |
+| `takes_four_points` | Team 1 **takes four points** (a lone sweep) | in |
+| `is_in_the_barn` | Team 2 **is in the barn** (one point from winning) | needed |
+| `wins_the_game` | Team 1 **wins the game** | needed |
 
-Total: 4 players + 2 teams + 4 suits + 7 player predicates + 2 standalone + 5 team predicates = **24 clips**.
+In: `player_1`..`player_4`, `team_1`, `team_2`, `takes_the_point`, `takes_two_points`, `takes_four_points` (9 clips).
+Still to record: the 4 suits, the 7 player predicates, 2 standalone lines, `is_in_the_barn`, `wins_the_game` (15 clips).
+(If a lone sweep ever scores 2 because the 4-point rule is off, it just reads "takes two points".)
+
+Total: 24 clips originally planned; 9 are in.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

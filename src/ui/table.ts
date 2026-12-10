@@ -1,0 +1,392 @@
+import { RANK_LABEL, SUIT_SYMBOL, effSuit, isLeftBower, isRightBower, rankOf, suitOf } from '../engine/cards';
+import type { PublicState } from '../engine/view';
+import type { Play, Seat, Suit } from '../engine/types';
+
+export type SortMode = 'suit' | 'rank' | 'mine';
+
+export interface UiState {
+  sort: SortMode;
+  customOrder: number[];
+  selected: number | null;
+  drag: { id: number; x: number; y: number; tempOrder: number[] } | null;
+  /** the trick as currently shown (lags the engine state while animations play) */
+  shownTrick: Play[];
+  sweepTo: Seat | null;
+  names: string[];
+  oppCards: boolean;
+  /** dim cards you cannot play right now */
+  interactive: boolean;
+  /** the seat to highlight as "on turn" */
+  turnSeat: Seat | null;
+  hideUpcard: boolean;
+}
+
+export interface TableCallbacks {
+  onTap(card: number): void;
+  /** a card was dragged up onto the table */
+  onDropPlay(card: number): void;
+  /** a drag ended with the card in a different slot */
+  onReorder(order: number[]): void;
+  onSort(mode: SortMode): void;
+}
+
+interface Item {
+  key: string;
+  card: number | null;
+  down: boolean;
+  x: number; y: number; rot: number; scale: number; z: number;
+  opacity?: number;
+  dim?: boolean; glow?: boolean; mine?: boolean; snap?: boolean; toss?: boolean;
+}
+
+const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Same hash on every device, so a trick lands the same way on every screen. */
+export function seeded(...n: number[]): number {
+  let h = 2166136261;
+  for (const v of n) { h ^= (v + 0x9e3779b9) | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; }
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+export function sortHand(cards: number[], mode: SortMode, trump: Suit | null, custom: number[]): number[] {
+  if (mode === 'mine') {
+    const known = custom.filter((c) => cards.includes(c));
+    return [...known, ...cards.filter((c) => !known.includes(c))];
+  }
+  const suitOrder: Suit[] = ['S', 'H', 'C', 'D'];
+  const strength = (c: number): number => {
+    if (trump && isRightBower(c, trump)) return 100;
+    if (trump && isLeftBower(c, trump)) return 99;
+    return rankOf(c);
+  };
+  const eff = (c: number): Suit => (trump ? effSuit(c, trump) : suitOf(c));
+  const arr = cards.slice();
+  if (mode === 'suit') {
+    arr.sort((a, b) => {
+      const sa = eff(a), sb = eff(b);
+      if (sa !== sb) {
+        if (trump && sa === trump) return -1;
+        if (trump && sb === trump) return 1;
+        return suitOrder.indexOf(sa) - suitOrder.indexOf(sb);
+      }
+      return strength(b) - strength(a);
+    });
+  } else {
+    arr.sort((a, b) => strength(b) - strength(a) || suitOrder.indexOf(suitOf(a)) - suitOrder.indexOf(suitOf(b)));
+  }
+  return arr;
+}
+
+export class Table {
+  readonly stage: HTMLElement;
+  private els = new Map<string, HTMLElement>();
+  private tags: HTMLElement[] = [];
+  private sortbar: HTMLElement;
+  W = 0; H = 0; cw = 64; ch = 90;
+  get handTop(): number { return this.hg.top; }
+  private last: { v: PublicState; ui: UiState } | null = null;
+  private cand: { id: number; x0: number; y0: number; startOrder: number[]; pid: number } | null = null;
+  private cbs: TableCallbacks;
+  /** geometry the pointer code needs */
+  private hg = { step: 0, x0: 0, y: 0, top: 0, n: 0 };
+
+  constructor(stage: HTMLElement, cbs: TableCallbacks) {
+    this.stage = stage;
+    this.cbs = cbs;
+    for (let i = 0; i < 4; i++) {
+      const t = document.createElement('div');
+      t.className = 'tag';
+      stage.appendChild(t);
+      this.tags.push(t);
+    }
+    this.sortbar = document.createElement('div');
+    this.sortbar.className = 'sortbar';
+    for (const [m, label] of [['suit', 'Suit'], ['rank', 'Rank'], ['mine', 'Mine']] as const) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.dataset.mode = m;
+      b.addEventListener('click', () => this.cbs.onSort(m));
+      this.sortbar.appendChild(b);
+    }
+    stage.appendChild(this.sortbar);
+    new ResizeObserver(() => { if (this.last) this.render(this.last.v, this.last.ui, true); }).observe(stage);
+    stage.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.move(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', (e) => this.up(e, true));
+  }
+
+  /** an opponent's face-down card becomes a specific face-up card (or back again) while keeping its element, so it flies */
+  rekey(oldKey: string, newKey: string): void {
+    const el = this.els.get(oldKey);
+    if (!el || this.els.has(newKey)) return;
+    this.els.delete(oldKey);
+    this.els.set(newKey, el);
+  }
+
+  /** Where a seat sits on screen: 0 bottom (you), 1 left, 2 top, 3 right. */
+  relOf(seat: number, v: PublicState): number {
+    return (seat - (v.viewer ?? 3) + 4) % 4;
+  }
+
+  private metrics(v: PublicState, ui: UiState) {
+    const { W, H } = this;
+    const cw = clamp(44, Math.min(W * 0.19, H * 0.14, 94), 94);
+    const ch = cw * 1.4;
+    const reveal = !!v.allHands;
+    const oppS = reveal ? 0.7 : ui.oppCards ? 0.55 : 0;
+    const handCY = H - ch / 2 - 18;
+    const handTop = handCY - ch / 2 - ch * 0.26;
+    const topBottom = oppS > 0 ? 6 + ch * oppS : 6;
+    const zoneTop = topBottom + 34;
+    const zoneBottom = handTop - 6;
+    const cy = (zoneTop + zoneBottom) / 2;
+    return { cw, ch, oppS, handCY, handTop, topBottom, cy, cx: W / 2 };
+  }
+
+  private seatAnchor(rel: number, m: ReturnType<Table['metrics']>): { x: number; y: number } {
+    const { W } = this;
+    if (rel === 0) return { x: W / 2, y: m.handCY };
+    if (rel === 2) return { x: W / 2, y: m.topBottom * 0.5 };
+    if (rel === 1) return { x: 16, y: m.cy };
+    return { x: W - 16, y: m.cy };
+  }
+
+  render(v: PublicState, ui: UiState, resize = false): void {
+    this.last = { v, ui };
+    const r = this.stage.getBoundingClientRect();
+    this.W = r.width; this.H = r.height;
+    if (this.W < 10) return;
+    const m = this.metrics(v, ui);
+    this.cw = m.cw; this.ch = m.ch;
+    this.stage.style.setProperty('--cw', `${m.cw}px`);
+    this.stage.style.setProperty('--ch', `${m.ch}px`);
+    const items: Item[] = [];
+    const trump = v.trump;
+    const viewer = v.viewer;
+
+    // ---- your hand
+    let mine = viewer !== null ? v.myHand : [];
+    const reveal = v.allHands;
+    if (viewer === null && reveal) mine = reveal[3];
+    const baseOrder = ui.drag ? ui.drag.tempOrder.filter((c) => mine.includes(c)) : sortHand(mine, ui.sort, trump, ui.customOrder);
+    const n = baseOrder.length;
+    const step = n > 1 ? Math.min(m.cw * 0.64, (this.W - m.cw - 24) / (n - 1)) : 0;
+    const x0 = this.W / 2 - (step * (n - 1)) / 2;
+    this.hg = { step, x0, y: m.handCY, top: m.handTop, n };
+    const myTurnPlay = viewer !== null && v.phase === 'play' && v.turn === viewer && ui.interactive;
+    baseOrder.forEach((card, i) => {
+      const mid = (n - 1) / 2;
+      const dragging = ui.drag?.id === card;
+      const lifted = ui.selected === card;
+      const it: Item = {
+        key: `c${card}`, card, down: false,
+        x: x0 + i * step, y: m.handCY + Math.abs(i - mid) ** 2 * 1.2 - (lifted ? m.ch * 0.26 : 0), rot: (i - mid) * 2.4,
+        scale: 1, z: 100 + i, mine: viewer !== null,
+        dim: myTurnPlay && !v.legal.includes(card),
+        glow: lifted,
+      };
+      if (dragging) { it.x = ui.drag!.x; it.y = ui.drag!.y; it.rot = 0; it.z = 1000; it.snap = true; it.scale = 1.08; }
+      items.push(it);
+    });
+
+    // ---- other seats
+    for (let seat = 0; seat < 4; seat++) {
+      if (seat === viewer || (viewer === null && seat === 3 && reveal)) continue;
+      const rel = this.relOf(seat, v);
+      const count = v.sitOut === seat ? 0 : v.handCounts[seat];
+      const faces = reveal ? sortHand(reveal[seat], 'suit', trump, []) : null;
+      if (m.oppS <= 0) continue;
+      const s = m.oppS;
+      const stepO = Math.min(m.cw * s * 0.5, ((rel === 2 ? this.W * 0.55 : this.H * 0.3)) / Math.max(count, 1));
+      for (let i = 0; i < count; i++) {
+        const mid = (count - 1) / 2;
+        const off = (i - mid) * stepO;
+        let x: number, y: number, rot: number;
+        if (rel === 2) { x = this.W / 2 + off; y = 6 + (m.ch * s) / 2; rot = 0; }
+        else if (rel === 1) { x = 8 + (m.ch * s) / 2; y = m.cy + off; rot = 90; }
+        else { x = this.W - 8 - (m.ch * s) / 2; y = m.cy + off; rot = -90; }
+        const card = faces ? faces[i] : null;
+        items.push({ key: card !== null ? `c${card}` : `b${seat}.${i}`, card, down: card === null, x, y, rot, scale: s, z: 10 + i });
+      }
+    }
+
+    // ---- centre: kitty / upcard
+    const showUp = v.phase === 'bid1' || v.phase === 'bid2';
+    if (showUp && !ui.hideUpcard) {
+      items.push({ key: 'kitty', card: null, down: true, x: m.cx - m.cw * 0.05, y: m.cy + 2, rot: -4, scale: 0.92, z: 40 });
+      items.push({ key: `c${v.upcard}`, card: v.upcard, down: v.phase === 'bid2', x: m.cx, y: m.cy, rot: v.phase === 'bid2' ? 6 : 0, scale: 1, z: 41 });
+    } else if (v.phase === 'discard' && v.viewer !== v.dealer && !ui.hideUpcard) {
+      // the picked-up card is in the dealer's hand now; nothing to show in the centre
+    }
+
+    // ---- the trick
+    ui.shownTrick.forEach((p, i) => {
+      const rel = this.relOf(p.seat, v);
+      const base: Array<[number, number]> = [[0, m.ch * 0.52], [-m.cw * 0.92, 0], [0, -m.ch * 0.52], [m.cw * 0.92, 0]];
+      const j1 = seeded(v.handNo, v.trickNo, p.seat, p.card, 1) * 2 - 1;
+      const j2 = seeded(v.handNo, v.trickNo, p.seat, p.card, 2) * 2 - 1;
+      const j3 = seeded(v.handNo, v.trickNo, p.seat, p.card, 3) * 2 - 1;
+      let x = m.cx + base[rel][0] + j1 * m.cw * 0.14;
+      let y = m.cy + base[rel][1] + j2 * m.ch * 0.07;
+      const spin = seeded(v.handNo, v.trickNo, p.seat, p.card, 4) < 0.5 ? 360 : -360;
+      let rot = j3 * 11 + spin;
+      let scale = 1, opacity = 1;
+      if (ui.sweepTo !== null) {
+        const a = this.seatAnchor(this.relOf(ui.sweepTo, v), m);
+        x = a.x; y = a.y; rot = rot + (spin > 0 ? 50 : -50); scale = 0.5; opacity = 0;
+      }
+      items.push({ key: `c${p.card}`, card: p.card, down: false, x, y, rot, scale, z: 60 + i, opacity, toss: true });
+    });
+
+    this.apply(items, v, m, resize);
+    this.layoutTags(v, ui, m);
+    this.layoutSortbar(v, ui, m);
+  }
+
+  private apply(items: Item[], v: PublicState, m: ReturnType<Table['metrics']>, resize: boolean): void {
+    const dealerRel = this.relOf(v.dealer, v);
+    const spawn = this.seatAnchor(dealerRel, m);
+    const seen = new Set<string>();
+    let spawnIdx = 0;
+    for (const it of items) {
+      seen.add(it.key);
+      let el = this.els.get(it.key);
+      const fresh = !el;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = '<div class="flip"><div class="face"></div><div class="back"></div></div>';
+        this.stage.appendChild(el);
+        this.els.set(it.key, el);
+        el.dataset.key = it.key;
+        el.style.transform = `translate(${spawn.x - m.cw / 2}px, ${spawn.y - m.ch / 2}px) rotate(0deg) scale(.4)`;
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.transitionDelay = `${(spawnIdx++ % 24) * 45}ms`;
+        window.setTimeout(() => { if (el) el.style.transitionDelay = ''; }, 1500);
+      }
+      if (it.card !== null && el.dataset.card !== String(it.card)) {
+        el.dataset.card = String(it.card);
+        this.fillFace(el, it.card);
+      }
+      el.classList.toggle('down', it.down);
+      el.classList.toggle('dim', !!it.dim);
+      el.classList.toggle('glow', !!it.glow);
+      el.classList.toggle('mine', !!it.mine);
+      el.classList.toggle('toss', !!it.toss);
+      el.classList.toggle('dragging', !!it.snap);
+      el.classList.toggle('snap', resize && !fresh);
+      el.style.zIndex = String(it.z);
+      el.style.opacity = String(it.opacity ?? 1);
+      el.style.transform = `translate(${it.x - m.cw / 2}px, ${it.y - m.ch / 2}px) rotate(${it.rot}deg) scale(${it.scale})`;
+      el.style.pointerEvents = it.mine ? 'auto' : 'none';
+    }
+    for (const [key, el] of this.els) {
+      if (seen.has(key)) continue;
+      this.els.delete(key);
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      window.setTimeout(() => el.remove(), 450);
+    }
+  }
+
+  private fillFace(el: HTMLElement, card: number): void {
+    const su = suitOf(card), rk = RANK_LABEL[rankOf(card)];
+    const red = su === 'H' || su === 'D';
+    const face = el.querySelector('.face') as HTMLElement;
+    face.className = `face${red ? ' red' : ''}`;
+    face.innerHTML = `<div class="corner tl">${rk}<small>${SUIT_SYMBOL[su]}</small></div><div class="pip">${SUIT_SYMBOL[su]}</div><div class="corner br">${rk}<small>${SUIT_SYMBOL[su]}</small></div>`;
+  }
+
+  private layoutTags(v: PublicState, ui: UiState, m: ReturnType<Table["metrics"]>): void {
+    for (let seat = 0; seat < 4; seat++) {
+      const rel = this.relOf(seat, v);
+      const t = this.tags[seat];
+      const team = seat % 2;
+      t.className = `tag t${team}${ui.turnSeat === seat ? ' turn' : ''}`;
+      const parts: string[] = [];
+      if (v.dealer === seat) parts.push('<span class="chip">D</span>');
+      parts.push(ui.names[seat]);
+      let sub = '';
+      if (v.sitOut === seat) sub = 'sitting out';
+      else if (v.maker === seat && v.trump) sub = `${SUIT_SYMBOL[v.trump]} ${v.alone ? 'alone' : 'called'}`;
+      else if (m.oppS <= 0 && seat !== v.viewer && v.phase !== 'handOver') sub = `${v.handCounts[seat]} card${v.handCounts[seat] === 1 ? '' : 's'}`;
+      t.innerHTML = `${parts.join('')}${sub ? `<small>${sub}</small>` : ''}`;
+      let x: number, y: number;
+      if (rel === 0) { x = Math.max(58, this.W * 0.1); y = m.handTop - 6; }
+      else if (rel === 2) { x = this.W / 2; y = m.topBottom + 16; }
+      else {
+        const half = m.oppS > 0 ? Math.min(m.cw * m.oppS * 0.5 * 2.5, this.H * 0.15) : 0;
+        x = rel === 1 ? Math.max(48, 14 + m.ch * m.oppS * 0.5) : this.W - Math.max(48, 14 + m.ch * m.oppS * 0.5);
+        y = m.cy - half - 26;
+      }
+      t.style.left = `${x}px`;
+      t.style.top = `${y}px`;
+    }
+  }
+
+  private layoutSortbar(v: PublicState, ui: UiState, m: ReturnType<Table['metrics']>): void {
+    const show = v.viewer !== null && v.myHand.length > 1;
+    this.sortbar.style.display = show ? 'flex' : 'none';
+    this.sortbar.style.right = '10px';
+    this.sortbar.style.top = `${m.handTop - 22}px`;
+    for (const b of Array.from(this.sortbar.children) as HTMLButtonElement[]) {
+      const mode = b.dataset.mode as SortMode;
+      b.classList.toggle('on', ui.sort === mode);
+      b.disabled = mode === 'mine' && ui.customOrder.length === 0;
+    }
+  }
+
+  // ------------------------------------------------------------ pointer: tap, drag to reorder, drag up to play
+  private local(e: PointerEvent): { x: number; y: number } {
+    const r = this.stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  private down(e: PointerEvent): void {
+    if (!this.last || this.last.v.viewer === null) return;
+    const el = (e.target as HTMLElement).closest('.card') as HTMLElement | null;
+    if (!el || !el.classList.contains('mine')) return;
+    const id = Number((el.dataset.key ?? '').slice(1));
+    if (!this.last.v.myHand.includes(id)) return;
+    const p = this.local(e);
+    const startOrder = sortHand(this.last.v.myHand, this.last.ui.sort, this.last.v.trump, this.last.ui.customOrder);
+    this.cand = { id, x0: p.x, y0: p.y, startOrder, pid: e.pointerId };
+  }
+  private move(e: PointerEvent): void {
+    if (!this.cand || !this.last || e.pointerId !== this.cand.pid) return;
+    const p = this.local(e);
+    const { ui, v } = this.last;
+    // a few pixels of finger wobble is still a tap, never a drag
+    if (!ui.drag && Math.hypot(p.x - this.cand.x0, p.y - this.cand.y0) < 9) return;
+    const { step, x0, n } = this.hg;
+    const idx = step > 0 ? clamp(0, Math.round((p.x - x0) / step), n - 1) : 0;
+    const rest = this.cand.startOrder.filter((c) => c !== this.cand!.id);
+    rest.splice(idx, 0, this.cand.id);
+    ui.drag = { id: this.cand.id, x: p.x, y: p.y, tempOrder: rest };
+    ui.selected = null;
+    this.render(v, ui);
+  }
+  private up(e: PointerEvent, cancelled = false): void {
+    if (!this.cand || e.pointerId !== this.cand.pid) return;
+    const cand = this.cand;
+    this.cand = null;
+    if (!this.last) return;
+    const { ui, v } = this.last;
+    if (!ui.drag) { if (!cancelled) this.cbs.onTap(cand.id); return; }
+    const drag = ui.drag;
+    ui.drag = null;
+    const startIdx = cand.startOrder.indexOf(cand.id);
+    const endIdx = drag.tempOrder.indexOf(cand.id);
+    const droppedOnTable = !cancelled && drag.y < this.hg.top - this.ch * 0.35;
+    if (droppedOnTable) {
+      this.render(v, ui);
+      this.cbs.onDropPlay(cand.id);
+      return;
+    }
+    // only a card that lands in a DIFFERENT slot changes the sort mode; a wobble leaves it alone
+    if (!cancelled && endIdx !== startIdx) this.cbs.onReorder(drag.tempOrder);
+    else this.render(v, ui);
+  }
+}

@@ -1,0 +1,100 @@
+/**
+ * Audio: card sfx (files), a synthesized "ding" for your turn, and stitched narration clips.
+ * Everything is silent until a user tap unlocks the AudioContext (required on phones),
+ * and a missing clip file is simply skipped, so narration can be recorded and dropped in later.
+ */
+export interface AudioPrefs { sfx: number; voice: number; muted: boolean; narration: boolean; ding: boolean }
+const KEY = 'euchre.audio';
+export const audioPrefs: AudioPrefs = { sfx: 0.8, voice: 1, muted: false, narration: true, ding: true, ...safeParse(localStorage.getItem(KEY)) };
+function safeParse(s: string | null): Partial<AudioPrefs> { try { return s ? JSON.parse(s) : {}; } catch { return {}; } }
+export const saveAudioPrefs = (): void => localStorage.setItem(KEY, JSON.stringify(audioPrefs));
+
+let ctx: AudioContext | null = null;
+const base = import.meta.env.BASE_URL;
+const buffers = new Map<string, AudioBuffer | null>();
+const loading = new Map<string, Promise<AudioBuffer | null>>();
+
+export function unlockAudio(): void {
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') void ctx.resume();
+  } catch { /* no audio available */ }
+}
+
+function load(url: string): Promise<AudioBuffer | null> {
+  if (buffers.has(url)) return Promise.resolve(buffers.get(url)!);
+  let p = loading.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') ? r.arrayBuffer() : Promise.reject(new Error('missing'))))
+      .then((ab) => ctx!.decodeAudioData(ab))
+      .then((b) => { buffers.set(url, b); return b; })
+      .catch(() => { buffers.set(url, null); return null; });
+    loading.set(url, p);
+  }
+  return p;
+}
+
+function playBuffer(b: AudioBuffer, vol: number, onEnd?: () => void): void {
+  const src = ctx!.createBufferSource();
+  const g = ctx!.createGain();
+  g.gain.value = vol;
+  src.buffer = b;
+  src.connect(g).connect(ctx!.destination);
+  if (onEnd) src.onended = onEnd;
+  src.start();
+}
+
+const GROUPS: Record<string, number> = { lift: 3, down: 3, shuffle: 4 };
+export function sfx(group: 'lift' | 'down' | 'shuffle'): void {
+  if (!ctx || ctx.state !== 'running' || audioPrefs.muted || audioPrefs.sfx <= 0) return;
+  const n = 1 + Math.floor(Math.random() * GROUPS[group]);
+  void load(`${base}audio/sfx/${group}_${n}.mp3`).then((b) => { if (b) playBuffer(b, audioPrefs.sfx); });
+}
+
+/** A short two-note chime, generated in code (no file). */
+export function ding(): void {
+  if (!ctx || ctx.state !== 'running' || audioPrefs.muted || !audioPrefs.ding) return;
+  const t = ctx.currentTime;
+  [[880, 0], [1318.5, 0.11]].forEach(([f, d]) => {
+    const o = ctx!.createOscillator();
+    const g = ctx!.createGain();
+    o.type = 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.25 * Math.max(audioPrefs.sfx, 0.2), t + d + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5);
+    o.connect(g).connect(ctx!.destination);
+    o.start(t + d);
+    o.stop(t + d + 0.55);
+  });
+}
+
+// ---- narration: clips play one after another; a missing file is skipped
+let voiceQueue: string[][] = [];
+let speaking = false;
+export function speak(clips: string[]): void {
+  if (!ctx || ctx.state !== 'running' || audioPrefs.muted || !audioPrefs.narration || audioPrefs.voice <= 0 || clips.length === 0) return;
+  if (voiceQueue.length > 4) voiceQueue = voiceQueue.slice(-2); // never fall far behind the game
+  voiceQueue.push(clips);
+  if (!speaking) void drain();
+}
+async function drain(): Promise<void> {
+  speaking = true;
+  while (voiceQueue.length) {
+    const clips = voiceQueue.shift()!;
+    for (const id of clips) {
+      const b = await load(`${base}audio/narration/${id}.mp3`);
+      if (!b) continue;
+      await new Promise<void>((res) => {
+        playBuffer(b, audioPrefs.voice, res);
+        window.setTimeout(res, b.duration * 1000 + 300);
+      });
+      await new Promise((r) => window.setTimeout(r, 40)); // tiny gap between stitched clips
+    }
+  }
+  speaking = false;
+}

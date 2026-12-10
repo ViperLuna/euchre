@@ -1,0 +1,18 @@
+# Roadmap
+
+## Done
+- Rules engine (bidding, bowers, follow suit, going alone, stick the dealer, scoring, trump-must-be-broken house rule), 34 tests.
+- Bots (easy/normal/hard) with soak tests (300 games, no illegal moves).
+- Table UI: felt table, seats, hand fan with sort (suit/rank/mine), drag to reorder (only switches to "Mine" if the card lands in a new slot),
+  tap-twice or drag-up to play, card flight with slow 360 spin and seeded landing, trick sweep, bidding controls, banners.
+- Sounds: Brummy card sfx, synthesized turn ding, stitched narration queue (silent until clips exist).
+- Autosave every action (local game), auto-resume on reload.
+- Settings: opponent cards (auto/on/off), speed, sound.
+
+## Next
+1. Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume.
+2. Spectators (cap 3), seat-taking with host approval or auto-seat option; watch-bots mode (done locally).
+3. Score keeper as cards (5/7/10/11) with mock-ups for Viper to verify; barn card.
+4. Chat (mobile keyboard bug in Brummy: keep the chat button anchored to the visual viewport, reset scroll on blur).
+5. House rules: farmer's hand, no-ace redeal, defend alone.
+6. Last-trick peek, narration clips (see docs/NARRATION.md), PWA icons/manifest.

@@ -112,21 +112,22 @@ export class Keeper {
   private place(): void {
     const cw = this.opts.cw;
     const keeperX = this.opts.barnSide === 'left' ? cw * 1.15 : 0;
-    const barnX = this.opts.barnSide === 'left' ? 0 : cw * 1.15;
     this.base = { keeperX };
-    this.barn.style.transform = `translate(${barnX}px, 0)`;
+    this.barn.style.transform = `translate(${keeperX}px, 0)`;
+    this.barn.style.zIndex = '5';
     if (this.target) this.set(this.target, this.last.score, this.last.barn);
   }
   private base = { keeperX: 0 };
   private last = { score: 0, barn: false };
 
   private timer = 0;
+  private barnTimer = 0;
   private bigWasBottom: boolean | null = null;
 
   set(target: number, score: number, inBarn: boolean): void {
     const bigIsBottom = keeperPoseFor(target, score).bottomIs === 'big';
     // crossing between the two sets: square the cards up, flip, then slide again from the new arrangement
-    if (this.bigWasBottom !== null && this.bigWasBottom !== bigIsBottom && this.target === target) {
+    if (this.bigWasBottom !== null && this.bigWasBottom !== bigIsBottom && this.target === target && !inBarn) {
       window.clearTimeout(this.timer);
       const rest = `translate(${this.base.keeperX}px, 0px) rotate(0deg)`;
       this.big.style.transform = rest; this.small.style.transform = rest;
@@ -165,8 +166,21 @@ export class Keeper {
     this.small.classList.toggle('down', bigIsBottom && !p.coverFaceUp);
     this.small.style.display = plan.small === null && !bigIsBottom ? 'none' : '';
     this.small.classList.toggle('blank', plan.small === null);
-    this.barn.classList.toggle('down', !inBarn);
-    this.barn.style.opacity = inBarn ? '1' : '0.0';
+    // one point from winning: both cards square up, flip face-down together and merge into a single barn card
+    window.clearTimeout(this.barnTimer);
+    if (inBarn) {
+      this.big.style.transform = rest; this.small.style.transform = rest;
+      this.big.classList.add('down'); this.small.classList.add('down');
+      this.barn.style.opacity = '1';
+      this.barnTimer = window.setTimeout(() => {
+        this.barn.classList.remove('down');
+        this.big.style.opacity = '0'; this.small.style.opacity = '0';
+      }, 650);
+    } else {
+      this.barn.classList.add('down');
+      this.big.style.opacity = '1'; this.small.style.opacity = '1';
+      this.barn.style.opacity = '0';
+    }
     this.el.setAttribute('aria-label', `${score} of ${target}`);
   }
 

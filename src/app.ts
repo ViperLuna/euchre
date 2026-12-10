@@ -157,7 +157,7 @@ export class App {
       case 'pass': return { text: `${nm(ev.seat)} passed`, clips: [p(ev.seat), 'has_passed'] };
       case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'ordered_it_up', ...this.trumpClips(v.trump), ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'call': return { text: `${nm(ev.seat)} called ${SUIT_WORD[ev.suit]}${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_called', ...this.trumpClips(ev.suit), ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
-      case 'stuck': return { text: `${nm(ev.seat)} is stuck: must call trump`, clips: [p(ev.seat), 'is_stuck'] };
+      case 'stuck': return { text: `${nm(ev.seat)} must call trump`, clips: [p(ev.seat), 'must_call_trump'] };
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
       case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_is_broken'] } : { text: '', clips: [] };

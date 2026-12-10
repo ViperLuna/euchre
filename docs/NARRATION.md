@@ -23,7 +23,7 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 | `ordered_it_up` | Player 4 **ordered it up** (in) |
 | `has_called` | Player 1 **has called** (round 2; followed by the trump sentence) (in) |
 | `is_going_alone` | Player 1 **is going alone** (in) |
-| `is_stuck` | Player 3 **is stuck** (stick the dealer: dealer must call) |
+| `must_call_trump` | Player 3 **must call trump** (stick the dealer: everyone passed, so the dealer is forced) (in) |
 | `is_sitting_out` | Player 1 **is sitting out** (partner went alone) |
 
 ## Standalone lines
@@ -49,10 +49,10 @@ Hand results are one or two sentences: WHAT happened, then the POINTS it earned 
 Sentences play only when every clip in them exists (a clip marked optional in code, like the suit after "has called", is skipped if missing), so missing predicates keep things silent instead of saying a bare "Player 3".
 A lone call is extra sentences: "Player 3 ordered it up." (pause) "Hearts are trump." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-## Status: 23 of 27 clips are in
-In: `player_1`..`player_4`, `team_1`, `team_2`, `is_dealing`, `ordered_it_up`, `has_called`, `is_going_alone`, `everyone_passed`,
+## Status: 24 of 27 clips are in
+In: `player_1`..`player_4`, `team_1`, `team_2`, `is_dealing`, `ordered_it_up`, `has_called`, `is_going_alone`, `everyone_passed`, `must_call_trump`,
 `spades_are_trump` `hearts_are_trump` `diamonds_are_trump` `clubs_are_trump`, `takes_the_point`, `takes_two_points`, `takes_all_five_tricks`,
 `takes_four_points`, `has_been_euchred`, `is_in_the_barn`, `has_joined_the_barn`, `has_won_the_game`.
 
-Still to record (4): `has_passed`, `is_stuck` (stick the dealer: dealer must call), `is_sitting_out` (partner of a lone caller), `trump_is_broken`.
+Still to record (3): `has_passed`, `is_sitting_out` (partner of a lone caller), `trump_is_broken`.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

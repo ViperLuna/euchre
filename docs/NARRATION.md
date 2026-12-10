@@ -20,7 +20,7 @@ No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. T
 | `has_passed` | Player 3 **has passed** |
 | `has_ordered_it_up` | Player 4 **has ordered it up** |
 | `has_called` | Player 1 **has called** + suit |
-| `is_going_alone` | Player 1 **is going alone** |
+| `is_going_alone` | Player 1 **is going alone** (in) |
 | `is_stuck` | Player 3 **is stuck** (stick the dealer: dealer must call) |
 | `is_sitting_out` | Player 1 **is sitting out** (partner went alone) |
 
@@ -30,18 +30,19 @@ No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. T
 | `everyone_passed` | Everyone passed. Redeal. |
 | `trump_is_broken` | Trump has been broken. |
 
-## After a team (scored hands read by points, not by hand type)
-| id | Reads as | Status |
-|---|---|---|
-| `takes_the_point` | Team 1 **takes the point** (1 point: a normal hand, or a euchre with the 2-point rule off) | in |
-| `takes_two_points` | Team 2 **takes two points** (a march, or a euchre) | in |
-| `takes_four_points` | Team 1 **takes four points** (a lone sweep) | in |
-| `is_in_the_barn` | Team 2 **is in the barn** (one point from winning) | needed |
-| `wins_the_game` | Team 1 **wins the game** | needed |
+## After a team (scored hands read by what they took)
+| id | Reads as | Used when | Status |
+|---|---|---|---|
+| `takes_the_point` | Team 1 **takes the point** | 1 point (normal hand; euchre with the 2-point rule off) | in |
+| `takes_two_points` | Team 2 **takes two points** | euchre (2 points) | in |
+| `takes_all_five_tricks` | Team 1 **takes all five tricks** | a march | in |
+| `takes_four_points` | Team 2 **takes four points** | a lone sweep worth 4 | in |
+| `is_in_the_barn` | Team 2 **is in the barn** | the FIRST team to reach one point from winning | in |
+| `has_joined_the_barn` | Team 1 **has joined the barn** | the SECOND team arriving while the other is already in the barn | in |
+| `has_won_the_game` | Team 1 **has won the game** | game over | in |
 
-In: `player_1`..`player_4`, `team_1`, `team_2`, `takes_the_point`, `takes_two_points`, `takes_four_points` (9 clips).
-Still to record: the 4 suits, the 7 player predicates, 2 standalone lines, `is_in_the_barn`, `wins_the_game` (15 clips).
-(If a lone sweep ever scores 2 because the 4-point rule is off, it just reads "takes two points".)
+Sentences play only when every clip in them exists, so missing predicates keep things silent instead of saying a bare "Player 3".
+A lone call is two sentences: "Player 3 has ordered it up." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-Total: 24 clips originally planned; 9 are in.
+Total planned: 26 clips; 14 are in.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

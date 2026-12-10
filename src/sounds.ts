@@ -73,20 +73,26 @@ export function ding(): void {
   });
 }
 
-// ---- narration: clips play one after another; a missing file is skipped
-let voiceQueue: string[][] = [];
+// ---- narration: clips play one after another. A sentence plays only if EVERY clip in it exists, so a half-recorded set
+// stays silent instead of saying a bare "Player 3". '|' in a list is a short pause between two sentences.
+import { PAUSE } from './narration';
+interface Sentence { clips: string[]; ready: Promise<boolean> }
+let voiceQueue: Sentence[] = [];
 let speaking = false;
 export function speak(clips: string[]): void {
   if (!ctx || ctx.state !== 'running' || audioPrefs.muted || !audioPrefs.narration || audioPrefs.voice <= 0 || clips.length === 0) return;
+  const ready = Promise.all(clips.filter((c) => c !== PAUSE).map((id) => load(`${base}audio/narration/${id}.mp3`))).then((all) => all.every((b) => b !== null));
   if (voiceQueue.length > 4) voiceQueue = voiceQueue.slice(-2); // never fall far behind the game
-  voiceQueue.push(clips);
+  voiceQueue.push({ clips, ready });
   if (!speaking) void drain();
 }
 async function drain(): Promise<void> {
   speaking = true;
   while (voiceQueue.length) {
-    const clips = voiceQueue.shift()!;
-    for (const id of clips) {
+    const sentence = voiceQueue.shift()!;
+    if (!(await sentence.ready)) continue;
+    for (const id of sentence.clips) {
+      if (id === PAUSE) { await new Promise((r) => window.setTimeout(r, 320)); continue; }
       const b = await load(`${base}audio/narration/${id}.mp3`);
       if (!b) continue;
       await new Promise<void>((res) => {

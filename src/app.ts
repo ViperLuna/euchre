@@ -3,6 +3,7 @@ import { SUIT_SYMBOL, cardName, suitOf } from './engine/cards';
 import { applyAction, legalPlays, newGame, teamOf } from './engine/game';
 import { publicView, type PublicState } from './engine/view';
 import { CLASSIC_RULES, SUITS, type Action, type GameEvent, type GameState, type HandResult, type RuleSet, type Suit } from './engine/types';
+import { PAUSE, barnClips, pointsClips } from './narration';
 import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio } from './sounds';
 import { clearLocal, loadLocal, loadRules, prefs, saveLocal, savePrefs, saveRules, type LocalConfig } from './saves';
 import { Table, type SortMode, type UiState } from './ui/table';
@@ -154,31 +155,17 @@ export class App {
     switch (ev.type) {
       case 'deal': return { text: `${nm(ev.dealer)} is dealing`, clips: [p(ev.dealer), 'is_dealing'] };
       case 'pass': return { text: `${nm(ev.seat)} passed`, clips: [p(ev.seat), 'has_passed'] };
-      case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_ordered_it_up', ...(ev.alone ? ['is_going_alone'] : [])] };
-      case 'call': return { text: `${nm(ev.seat)} called ${SUIT_WORD[ev.suit]}${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_called', SUIT_WORD[ev.suit], ...(ev.alone ? ['is_going_alone'] : [])] };
+      case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_ordered_it_up', ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
+      case 'call': return { text: `${nm(ev.seat)} called ${SUIT_WORD[ev.suit]}${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_called', SUIT_WORD[ev.suit], ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'stuck': return { text: `${nm(ev.seat)} is stuck: must call trump`, clips: [p(ev.seat), 'is_stuck'] };
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
       case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_is_broken'] } : { text: '', clips: [] };
-      case 'handOver': {
-        // "Team N" + "takes the point / two points / four points"
-        const r = ev.result;
-        const pts = ({ 1: 'takes_the_point', 2: 'takes_two_points', 4: 'takes_four_points' } as Record<number, string>)[r.points];
-        const clips = pts ? [`team_${r.scoringTeam + 1}`, pts] : [];
-        const barn = ev.scores.findIndex((sc) => sc === v.rules.pointsToWin - 1);
-        if (barn >= 0 && !this.wasInBarn(barn)) clips.push(`team_${barn + 1}`, 'is_in_the_barn');
-        return { text: this.resultText(r), clips };
-      }
-      case 'gameOver': return { text: `Team ${ev.winner + 1} wins the game!`, clips: [`team_${ev.winner + 1}`, 'wins_the_game'] };
+      case 'handOver':
+        return { text: this.resultText(ev.result), clips: [...pointsClips(ev.result), ...barnClips(ev.scores, ev.result, v.rules.pointsToWin)] };
+      case 'gameOver': return { text: `Team ${ev.winner + 1} wins the game!`, clips: [`team_${ev.winner + 1}`, 'has_won_the_game'] };
       default: return { text: '', clips: [] };
     }
-  }
-  private wasInBarn(team: number): boolean {
-    // the pre-hand score is the final score minus this hand's points
-    const r = this.game.handResult;
-    if (!r) return false;
-    const before = this.game.scores[team] - (r.scoringTeam === team ? r.points : 0);
-    return before === this.game.rules.pointsToWin - 1;
   }
   private resultText(r: HandResult): string {
     const team = `Team ${r.scoringTeam + 1}`;

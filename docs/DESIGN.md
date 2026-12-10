@@ -56,8 +56,11 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
   Cosmetic only, never in game state. After a trick, cards sweep to the winner. "Last trick" peek button.
 - Settings split. Table rules (host, locked at start). Personal (local): score style (numbers or traditional two-card keeper),
   opponent cards, hand sort, volume/mute.
-- Two-card score keeper: 10-point games only, using a 6 and a 4 (Viper's method). Other win targets fall back to numbers.
-  Exact 0-10 positions NOT yet confirmed: build a clickable 0-10 mock-up and have Viper verify before shipping.
+- Card score keeper (personal setting, display only; hand scoring is identical at every target):
+  5 pts = a single 5 with another card's BACK sliding to uncover pips; 7 pts = 3 + 4; 10 pts = 6 + 4; 11 pts = 6 + 5.
+  Fallback to numbers if a target's keeper is not verified. Exact physical positions NOT yet confirmed:
+  build clickable mock-ups (step through every score) and have Viper verify each before shipping.
+- 5-point games are for speed rounds (round robins, quick games). Same rules otherwise.
 
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).

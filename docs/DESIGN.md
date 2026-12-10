@@ -62,6 +62,11 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
   build clickable mock-ups (step through every score) and have Viper verify each before shipping.
 - 5-point games are for speed rounds (round robins, quick games). Same rules otherwise.
 
+- "In the barn" = a team is exactly 1 point from winning (9/10, 4/5, 6/7, 10/11). Standard feature, display + narration only.
+  Each team has its own separate score spot. Numbers mode: a barn icon REPLACES that team's number (score implied = target-1);
+  Card mode: small barn badge on that team's keeper (cards stay readable). Both teams can be in the barn at once.
+  Narration: [team_N] + in_the_barn, played once when a team first enters the barn (optional if repetitive).
+
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).
 - Bot difficulty levels (default: one decent bot first).

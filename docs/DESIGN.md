@@ -33,6 +33,17 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
 - Left bower counts as trump (leading it is restricted; playing it breaks trump).
 - Only restricts leading. Following suit rules are unchanged.
 
+## Table and UX decisions (from Viper)
+- Targets: desktop and mobile equally. Felt-table look.
+- Seats 1-4 clockwise. Host is always seat 4 on Team 2 (guests are invited). Team 1 = seats 1+3, Team 2 = seats 2+4.
+- Each player sees themselves at the bottom of their own screen (table rotates per player).
+- Starting dealer is random; deal rotates clockwise.
+- Hand at the bottom: draggable, sortable by suit, rank, or "mine" (set automatically when a card is dragged).
+- Audio: card movement sounds, narration, and a "ding" when it is your turn.
+- Mobile: use Pointer Events (one path for mouse/touch). Reorder vs play gesture TBD (proposal: drag sideways = reorder,
+  tap = select, tap again or flick up = play). Audio unlock needs a user tap (use the lobby Join button).
+- Pending Viper details: hand/drag design, narration format, sound assets.
+
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).
 - Bot difficulty levels (default: one decent bot first).

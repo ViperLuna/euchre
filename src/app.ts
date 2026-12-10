@@ -160,7 +160,7 @@ export class App {
       case 'stuck': return { text: `${nm(ev.seat)} must call trump`, clips: [p(ev.seat), 'must_call_trump'] };
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
-      case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_is_broken'] } : { text: '', clips: [] };
+      case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_has_been_broken'] } : { text: '', clips: [] };
       case 'handOver':
         return { text: this.resultText(ev.result), clips: [...pointsClips(ev.result), ...barnClips(ev.scores, ev.result, v.rules.pointsToWin)] };
       case 'gameOver': return { text: `Team ${ev.winner + 1} wins the game!`, clips: [`team_${ev.winner + 1}`, 'has_won_the_game'] };

@@ -1,0 +1,22 @@
+{
+  "name": "euchre",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Euchre in the browser: bots and friends over WebRTC.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  }
+}

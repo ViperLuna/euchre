@@ -42,6 +42,9 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
 - Audio: card movement sounds, narration, and a "ding" when it is your turn.
 - Mobile: use Pointer Events (one path for mouse/touch). Reorder vs play gesture TBD (proposal: drag sideways = reorder,
   tap = select, tap again or flick up = play). Audio unlock needs a user tap (use the lobby Join button).
+- Sort-mode rule (learned from Rummy): dragging a card only switches the sort to "mine" if it lands in a DIFFERENT slot.
+  Dropped back in place = sort mode unchanged. Plus a small pixel threshold so a tap with finger wobble is not a drag.
+- Viper's Rummy game already has working drag-to-reorder; if that repo is attached we reuse its approach.
 - Pending Viper details: hand/drag design, narration format, sound assets.
 
 ## Open questions

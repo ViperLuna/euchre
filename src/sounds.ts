@@ -92,10 +92,16 @@ async function drain(): Promise<void> {
   while (voiceQueue.length) {
     const sentence = voiceQueue.shift()!;
     if (!(await sentence.ready)) continue;
+    let spoke = false, pausedLast = false;
     for (const id of sentence.clips) {
-      if (id === PAUSE) { await new Promise((r) => window.setTimeout(r, 320)); continue; }
+      if (id === PAUSE) {
+        // no pause before the first clip or twice in a row (a missing optional clip can leave one behind)
+        if (spoke && !pausedLast) { pausedLast = true; await new Promise((r) => window.setTimeout(r, 320)); }
+        continue;
+      }
       const b = await load(`${base}audio/narration/${id.replace('?', '')}.mp3`);
       if (!b) continue;
+      spoke = true; pausedLast = false;
       (window as unknown as { __voiceLog?: string[] }).__voiceLog?.push(id.replace('?', ''));
       await new Promise<void>((res) => {
         playBuffer(b, audioPrefs.voice, res);

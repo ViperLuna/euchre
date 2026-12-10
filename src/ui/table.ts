@@ -11,6 +11,8 @@ export interface UiState {
   drag: { id: number; x: number; y: number; tempOrder: number[] } | null;
   /** the trick as currently shown (lags the engine state while animations play) */
   shownTrick: Play[];
+  /** which trick is on screen (seeds the landing poses); advances only after the sweep, never when the engine's counter does */
+  shownTrickNo: number;
   sweepTo: Seat | null;
   names: string[];
   oppCards: boolean;
@@ -225,12 +227,12 @@ export class Table {
     ui.shownTrick.forEach((p, i) => {
       const rel = this.relOf(p.seat, v);
       const base: Array<[number, number]> = [[0, m.ch * 0.52], [-m.cw * 0.92, 0], [0, -m.ch * 0.52], [m.cw * 0.92, 0]];
-      const j1 = seeded(v.handNo, v.trickNo, p.seat, p.card, 1) * 2 - 1;
-      const j2 = seeded(v.handNo, v.trickNo, p.seat, p.card, 2) * 2 - 1;
-      const j3 = seeded(v.handNo, v.trickNo, p.seat, p.card, 3) * 2 - 1;
+      const j1 = seeded(v.handNo, ui.shownTrickNo, p.seat, p.card, 1) * 2 - 1;
+      const j2 = seeded(v.handNo, ui.shownTrickNo, p.seat, p.card, 2) * 2 - 1;
+      const j3 = seeded(v.handNo, ui.shownTrickNo, p.seat, p.card, 3) * 2 - 1;
       let x = m.cx + base[rel][0] + j1 * m.cw * 0.14;
       let y = m.cy + base[rel][1] + j2 * m.ch * 0.07;
-      const spin = seeded(v.handNo, v.trickNo, p.seat, p.card, 4) < 0.5 ? 360 : -360;
+      const spin = seeded(v.handNo, ui.shownTrickNo, p.seat, p.card, 4) < 0.5 ? 360 : -360;
       let rot = j3 * 11 + spin;
       let scale = 1, opacity = 1;
       if (ui.sweepTo !== null) {

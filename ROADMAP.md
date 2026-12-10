@@ -9,6 +9,8 @@
 - Autosave every action (local game), auto-resume on reload.
 - Settings: opponent cards (auto/on/off), speed, sound.
 
+- Fixed: cards already on the table no longer re-pose when the 4th card lands (pose seeded by a display-side trick counter). Last card auto-plays.
+
 ## Next
 1. Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume.
 2. Spectators (cap 3), seat-taking with host approval or auto-seat option; watch-bots mode (done locally).

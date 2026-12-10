@@ -32,7 +32,7 @@ export class App {
 
   constructor() {
     this.ui = {
-      sort: prefs.sort, customOrder: prefs.customOrder, selected: null, drag: null, shownTrick: [], sweepTo: null,
+      sort: prefs.sort, customOrder: prefs.customOrder, selected: null, drag: null, shownTrick: [], shownTrickNo: 0, sweepTo: null,
       names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false,
     };
     const stage = $('stage');
@@ -61,6 +61,7 @@ export class App {
     this.busy = false;
     this.applyNames();
     this.ui.shownTrick = state.trick.slice();
+    this.ui.shownTrickNo = state.trickNo;
     this.ui.sweepTo = null; this.ui.selected = null; this.ui.hideUpcard = false;
     this.alone = false;
     this.view = this.viewOf(state);
@@ -76,7 +77,7 @@ export class App {
     this.game = state;
     this.queue = [];
     this.busy = false;
-    this.ui.shownTrick = []; this.ui.sweepTo = null; this.ui.selected = null; this.alone = false;
+    this.ui.shownTrick = []; this.ui.shownTrickNo = 0; this.ui.sweepTo = null; this.ui.selected = null; this.alone = false;
     this.view = this.viewOf(state);
     this.closeSheet();
     saveLocal(this.cfg, state);
@@ -128,7 +129,7 @@ export class App {
       if (clips.length) speak(clips);
       switch (ev.type) {
         case 'deal':
-          this.ui.shownTrick = []; this.ui.sweepTo = null; this.alone = false; this.ui.hideUpcard = false;
+          this.ui.shownTrick = []; this.ui.shownTrickNo = 0; this.ui.sweepTo = null; this.alone = false; this.ui.hideUpcard = false;
           sfx('shuffle'); this.render(); await this.delay(1500); break;
         case 'pickup': sfx('lift'); this.render(); await this.delay(650); break;
         case 'discard': sfx('down'); this.render(); await this.delay(550); break;
@@ -138,7 +139,7 @@ export class App {
         case 'trickWon':
           await this.delay(850);
           this.ui.sweepTo = ev.seat; sfx('lift'); this.render(); await this.delay(600);
-          this.ui.shownTrick = []; this.ui.sweepTo = null; this.render(); break;
+          this.ui.shownTrick = []; this.ui.shownTrickNo += 1; this.ui.sweepTo = null; this.render(); break;
         case 'trumpBroken': await this.delay(450); break;
         case 'handOver': this.render(); await this.delay(300); break;
         default: this.render(); await this.delay(ev.type === 'sitOut' ? 250 : 800);
@@ -193,6 +194,12 @@ export class App {
     return !this.busy && this.queue.length === 0 && this.cfg.human !== null && ACTIVE.includes(this.game.phase) && this.game.turn === this.cfg.human;
   }
 
+  /** it's your turn and you hold exactly one card: there is no choice to make */
+  private isLastCard(): boolean {
+    const g = this.game, me = this.cfg.human;
+    return me !== null && g.phase === 'play' && g.turn === me && g.hands[me].length === 1;
+  }
+
   private idle(): void {
     if (this.busy || this.queue.length) return;
     const g = this.game;
@@ -200,7 +207,9 @@ export class App {
     this.ui.turnSeat = ACTIVE.includes(g.phase) ? g.turn : null;
     this.ui.interactive = this.canAct();
     this.render();
-    if (this.canAct()) {
+    if (this.canAct() && this.isLastCard()) {
+      this.caption('Last card');
+    } else if (this.canAct()) {
       const key = `${g.handNo}:${g.trickNo}:${g.phase}:${g.turn}:${g.passed}:${g.trick.length}`;
       if (key !== this.dinged) { this.dinged = key; ding(); }
       this.caption(g.phase === 'discard' ? 'Tap a card to discard' : g.phase === 'play' ? 'Your turn' : 'Your bid');
@@ -214,6 +223,14 @@ export class App {
     const g = this.game;
     if (g.phase === 'handOver' && this.cfg.mode === 'watch') {
       this.botTimer = window.setTimeout(() => this.dispatch({ type: 'next', seat: 0 }), 3000 / this.speed);
+      return;
+    }
+    if (this.canAct() && this.isLastCard()) {
+      // nothing to decide with one card left: play it after a short beat so everyone sees it go
+      const me = this.cfg.human!;
+      this.botTimer = window.setTimeout(() => {
+        if (this.canAct() && this.isLastCard()) this.dispatch({ type: 'play', seat: me, card: this.game.hands[me][0] });
+      }, 800 / this.speed);
       return;
     }
     if (!ACTIVE.includes(g.phase) || g.turn === this.cfg.human) return;

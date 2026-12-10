@@ -56,7 +56,8 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
   Cosmetic only, never in game state. After a trick, cards sweep to the winner. "Last trick" peek button.
 - Settings split. Table rules (host, locked at start). Personal (local): score style (numbers or traditional two-card keeper),
   opponent cards, hand sort, volume/mute.
-- Two-card score keeper: Viper to specify the exact method (cards/overlap per win target); else standard method + mock-up first.
+- Two-card score keeper: 10-point games only, using a 6 and a 4 (Viper's method). Other win targets fall back to numbers.
+  Exact 0-10 positions NOT yet confirmed: build a clickable 0-10 mock-up and have Viper verify before shipping.
 
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).

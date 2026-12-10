@@ -71,8 +71,9 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
 
 ## Spectators and saves (from Viper)
 - Spectator mode: (a) watch an all-bot game (pause, speed, optional show-all-hands); (b) join a live game by room code as a spectator.
-  Live spectators get the same redacted view as players (no hands). Cap ~6 spectators (each is a host connection; tune on real devices).
-  Open: spectator takes a vacated seat with host approval (proposed yes).
+  Live spectators get the same redacted view as players (no hands). Cap 3 spectators (Viper: it won't get big).
+  Spectator may take a vacated seat: host prompt by default; host option in game prep 'Seat next spectator when a seat opens'
+  (off by default = ask host; on = first spectator in line is seated automatically). Mid-hand takeover inherits that seat's hand.
 - Saving: EVERY action autosaves (rules, seats, hands, current trick, scores, turn, shuffle/RNG state so a deal can't be re-rolled).
   Two slots per browser: one local (vs bots) and one online-hosted game. Host resumes on reload (reclaims same room code,
   retries ~40s then new code), holds human seats until they rejoin.

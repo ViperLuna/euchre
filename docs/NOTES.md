@@ -29,3 +29,8 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Your own turn = the synthesized ding (+ highlighted seat). If a spoken "your turn" is ever wanted, record it as one full clip.
 - Voice clips queue in order; trim silence tightly and add a small gap/overlap in code if sentences sound choppy.
 - Exact clip list (ids + sentences) to be written once rules/events are final.
+
+## Card keeper (in progress)
+- `src/ui/keeper.ts` + `keeperData.ts` (solver-generated cover poses, tilt needed). Set 1: big card face-up bottom, small card face-down cover; set 2: cards square up, flip, big card face-up covers small. Preview: Settings → Preview card keeper.
+- Still to do: put keepers in the live table (stage corners) when score style = Cards, barn card art (placeholder SVG).
+- HUD scores now change only after hand-over narration finishes (`shownScores`, `whenQuiet()`), before the Next hand window.

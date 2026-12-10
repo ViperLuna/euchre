@@ -24,9 +24,9 @@ export function loadLocal(): SaveFile | null {
 }
 
 // ---- preferences
-export interface Prefs { oppCards: 'auto' | 'on' | 'off'; sort: 'suit' | 'rank' | 'mine'; customOrder: number[]; speed: number; }
+export interface Prefs { oppCards: 'auto' | 'on' | 'off'; sort: 'suit' | 'rank' | 'mine'; customOrder: number[]; speed: number; scoreStyle: 'numbers' | 'cards'; }
 const PREFS = 'euchre.prefs';
-export const prefs: Prefs = { oppCards: 'auto', sort: 'suit', customOrder: [], speed: 1, ...(() => { try { return JSON.parse(localStorage.getItem(PREFS) ?? '{}'); } catch { return {}; } })() };
+export const prefs: Prefs = { oppCards: 'auto', sort: 'suit', customOrder: [], speed: 1, scoreStyle: 'numbers', ...(() => { try { return JSON.parse(localStorage.getItem(PREFS) ?? '{}'); } catch { return {}; } })() };
 export const savePrefs = (): void => localStorage.setItem(PREFS, JSON.stringify(prefs));
 
 const RULES = 'euchre.rules';

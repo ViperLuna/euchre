@@ -84,3 +84,24 @@ body { position: fixed; inset: 0; }
 .banner > * { pointer-events: auto; }
 .banner .panel b { color: var(--gold); font-size: 18px; display: block; margin-bottom: 4px; }
 @media (max-width: 520px) { .splash-box h1 { font-size: 44px; } .hud-mid { font-size: 12px; } .score .num { font-size: 20px; } }
+
+/* ---- traditional two-card score keeper */
+.keeper { position: absolute; z-index: 7; pointer-events: none; }
+.kcard { position: absolute; left: 0; top: 0; width: var(--kw); height: var(--kh); transition: transform .7s cubic-bezier(.3,.7,.25,1), opacity .4s; perspective: 500px; }
+.kcard .kflip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s; }
+.kcard.down .kflip { transform: rotateY(180deg); }
+.kfront, .kback { position: absolute; inset: 0; border-radius: calc(var(--kw) * .1); backface-visibility: hidden; box-shadow: 0 2px 5px rgba(0,0,0,.5); overflow: hidden; }
+.kfront { background: linear-gradient(160deg, #fffdf6, #efeadb); border: 1px solid #b8b29c; color: var(--ink); }
+.kback { transform: rotateY(180deg); background: repeating-linear-gradient(45deg, #16406f 0 5px, #1d5391 5px 10px); border: calc(var(--kw) * .06) solid #f4f1e6; }
+.kcard.blank .kfront { background: #efeadb; }
+.kface { position: absolute; inset: 0; } .kface.red { color: var(--red); }
+.kpip { position: absolute; transform: translate(-50%, -50%); font-style: normal; font-size: calc(var(--kw) * .3); line-height: 1; }
+.kidx { position: absolute; left: 7%; top: 3%; font-size: calc(var(--kw) * .2); line-height: .9; text-align: center; font-weight: 700; }
+.kidx small { display: block; font-size: .85em; }
+.barnface { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #f6efe0; color: #5a1a14; }
+.barnface svg { width: 72%; } .barnface small { font-size: calc(var(--kw) * .14); white-space: nowrap; text-align: center; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.kcard.barn { transition: transform .7s, opacity .4s; }
+.kprev { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; margin-top: 8px; }
+.kprev .cell { position: relative; text-align: center; font-size: 12px; opacity: .95; }
+.kprev .cell > span { position: absolute; left: 0; right: 0; bottom: -2px; }
+.kstage { position: relative; }

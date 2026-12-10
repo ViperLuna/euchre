@@ -1,10 +1,11 @@
+import { Keeper } from './ui/keeper';
 import { botAction, type BotLevel } from './engine/bot';
 import { SUIT_SYMBOL, cardName, suitOf } from './engine/cards';
 import { applyAction, legalPlays, newGame, teamOf } from './engine/game';
 import { publicView, type PublicState } from './engine/view';
 import { CLASSIC_RULES, SUITS, type Action, type GameEvent, type GameState, type HandResult, type RuleSet, type Suit } from './engine/types';
 import { PAUSE, barnClips, pointsClips } from './narration';
-import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio } from './sounds';
+import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio, whenQuiet } from './sounds';
 import { clearLocal, loadLocal, loadRules, prefs, saveLocal, savePrefs, saveRules, type LocalConfig } from './saves';
 import { Table, type SortMode, type UiState } from './ui/table';
 
@@ -22,6 +23,8 @@ export class App {
   readonly table: Table;
   readonly ui: UiState;
   private view!: PublicState;
+  /** scores as shown: only change after the hand-over narration is done */
+  private shownScores: [number, number] = [0, 0];
   private queue: Step[] = [];
   private busy = false;
   private botTimer = 0;
@@ -66,6 +69,7 @@ export class App {
     this.ui.sweepTo = null; this.ui.selected = null; this.ui.hideUpcard = false;
     this.alone = false;
     this.view = this.viewOf(state);
+    this.shownScores = [state.scores[0], state.scores[1]];
     this.closeSheet();
     this.idle();
   }
@@ -142,7 +146,9 @@ export class App {
           this.ui.sweepTo = ev.seat; sfx('lift'); this.render(); await this.delay(600);
           this.ui.shownTrick = []; this.ui.shownTrickNo += 1; this.ui.sweepTo = null; this.render(); break;
         case 'trumpBroken': await this.delay(450); break;
-        case 'handOver': this.render(); await this.delay(300); break;
+        case 'handOver':
+          this.render(); await this.delay(500); await whenQuiet();
+          this.shownScores = [ev.scores[0], ev.scores[1]]; this.render(); await this.delay(900); break;
         default: this.render(); await this.delay(ev.type === 'sitOut' ? 250 : 800);
       }
     }
@@ -292,8 +298,9 @@ export class App {
     const target = v.rules.pointsToWin;
     const mineTeam = this.cfg.human === null ? -1 : teamOf(this.cfg.human);
     const score = (t: number) => {
-      const barn = v.scores[t] === target - 1;
-      return `<div class="score t${t}${mineTeam === t ? ' mine' : ''}"><div><span class="lbl">Team ${t + 1}${mineTeam === t ? ' (you)' : ''}</span><span class="num">${barn ? BARN : v.scores[t]}</span></div></div>`;
+      const sc = this.shownScores[t];
+      const barn = sc === target - 1;
+      return `<div class="score t${t}${mineTeam === t ? ' mine' : ''}"><div><span class="lbl">Team ${t + 1}${mineTeam === t ? ' (you)' : ''}</span><span class="num">${barn ? BARN : sc}</span></div></div>`;
     };
     let mid = '';
     if (v.phase === 'bid1') mid = `<b>Round 1</b><br>${this.cardHtml(v.upcard)} turned up`;
@@ -354,7 +361,7 @@ export class App {
   private renderBanner(): void {
     const stage = $('stage');
     stage.querySelector('.banner')?.remove();
-    const g = this.game, v = this.view;
+    const g = this.game;
     if (this.busy || this.queue.length) return;
     if (g.phase !== 'handOver' && g.phase !== 'gameOver') return;
     const b = document.createElement('div');
@@ -365,7 +372,7 @@ export class App {
     panel.className = 'panel';
     if (g.phase === 'gameOver') {
       const won = this.cfg.human !== null && teamOf(this.cfg.human) === g.winner;
-      panel.innerHTML = `<b>${this.cfg.human === null ? `Team ${g.winner! + 1} wins!` : won ? 'You win! 🎉' : `Team ${g.winner! + 1} wins`}</b>${text}<br>Final: ${v.scores[0]} – ${v.scores[1]}`;
+      panel.innerHTML = `<b>${this.cfg.human === null ? `Team ${g.winner! + 1} wins!` : won ? 'You win! 🎉' : `Team ${g.winner! + 1} wins`}</b>${text}<br>Final: ${this.shownScores[0]} – ${this.shownScores[1]}`;
       const row = document.createElement('div'); row.className = 'row';
       const again = document.createElement('button'); again.className = 'btn primary'; again.textContent = 'Play again';
       again.onclick = () => { unlockAudio(); this.startGame(this.cfg, g.rules); };
@@ -374,7 +381,7 @@ export class App {
       row.append(again, menu);
       b.append(panel, row);
     } else {
-      panel.innerHTML = `<b>${text}</b>Score ${v.scores[0]} – ${v.scores[1]}`;
+      panel.innerHTML = `<b>${text}</b>Score ${this.shownScores[0]} – ${this.shownScores[1]}`;
       b.append(panel);
       if (this.cfg.mode === 'solo') {
         const next = document.createElement('button'); next.className = 'btn primary'; next.textContent = 'Next hand';
@@ -484,6 +491,8 @@ export class App {
     const s = this.sheet(`<h2>Settings</h2>
       <h3>Display (just for you)</h3>
       <label class="field"><span>Opponents' cards<small>Card backs next to each seat. Auto hides them on small phones.</small></span><select data-s="oppCards">${opt('auto', prefs.oppCards, 'Auto')}${opt('on', prefs.oppCards, 'Show')}${opt('off', prefs.oppCards, 'Hide')}</select></label>
+      <label class="field"><span>Score display<small>Numbers, or the traditional two cards.</small></span><select data-s="scoreStyle">${opt('numbers', prefs.scoreStyle, 'Numbers')}${opt('cards', prefs.scoreStyle, 'Card keeper')}</select></label>
+      <div class="row"><button class="btn" data-a="kprev">Preview card keeper</button></div>
       <label class="field"><span>Game speed</span><select data-s="speed">${[['0.7', 'Relaxed'], ['1', 'Normal'], ['1.6', 'Fast']].map(([v, l]) => opt(v, String(prefs.speed), l)).join('')}</select></label>
       <h3>Sound</h3>
       <label class="field"><span>Mute everything</span><input type="checkbox" data-a2="muted" ${audioPrefs.muted ? 'checked' : ''}/></label>
@@ -497,6 +506,7 @@ export class App {
       unlockAudio();
       if (el.dataset.s === 'oppCards') prefs.oppCards = el.value as typeof prefs.oppCards;
       if (el.dataset.s === 'speed') prefs.speed = Number(el.value);
+      if (el.dataset.s === 'scoreStyle') prefs.scoreStyle = el.value as typeof prefs.scoreStyle;
       savePrefs();
       const k = el.dataset.a2 as keyof typeof audioPrefs | undefined;
       if (k) {
@@ -507,7 +517,32 @@ export class App {
         if (k === 'sfx') sfx('down');
       }
     };
-    s.onclick = (e) => { if ((e.target as HTMLElement).dataset.a === 'done') back(); };
+    s.onclick = (e) => {
+      const a = (e.target as HTMLElement).dataset.a;
+      if (a === 'done') back();
+      if (a === 'kprev') this.openKeeperPreview(() => this.openSettings(back));
+    };
+  }
+
+  private openKeeperPreview(back: () => void): void {
+    let target = 10, score = 0;
+    const s = this.sheet(`<h2>Card keeper preview</h2>
+      <div class="row" id="kt">${[5, 7, 10, 11].map((t) => `<button class="btn" data-t="${t}">${t} pts</button>`).join('')}</div>
+      <div class="kprev" id="kstage" style="height:150px;position:relative;margin:14px auto;width:240px"></div>
+      <div class="row"><button class="btn" data-k="-1">− 1</button><b id="kn" style="min-width:60px;text-align:center"></b><button class="btn" data-k="1">+ 1</button></div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" data-a="done">Done</button></div>`);
+    const stage = s.querySelector('#kstage') as HTMLElement;
+    const keeper = new Keeper(stage, { cw: 64, suit: 'S', mirrorX: false, mirrorY: false, barnSide: 'right' });
+    keeper.el.style.left = '20px'; keeper.el.style.top = '20px';
+    const upd = () => { keeper.set(target, score, score === target - 1); (s.querySelector('#kn') as HTMLElement).textContent = `${score} / ${target}`; };
+    upd();
+    s.onclick = (e) => {
+      const d = (e.target as HTMLElement).dataset;
+      if (d.t) { target = Number(d.t); score = 0; }
+      if (d.k) score = Math.max(0, Math.min(target, score + Number(d.k)));
+      if (d.a === 'done') back();
+      upd();
+    };
   }
 
   private openHow(back: () => void): void {

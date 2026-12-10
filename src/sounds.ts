@@ -87,6 +87,14 @@ export function speak(clips: string[]): void {
   voiceQueue.push({ clips, ready });
   if (!speaking) void drain();
 }
+/** resolves once the narration queue has finished talking (or after maxMs, so a stuck clip can't stall the game) */
+export function whenQuiet(maxMs = 8000): Promise<void> {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const check = () => { if ((!speaking && voiceQueue.length === 0) || Date.now() - t0 > maxMs) resolve(); else window.setTimeout(check, 80); };
+    window.setTimeout(check, 120);
+  });
+}
 async function drain(): Promise<void> {
   speaking = true;
   while (voiceQueue.length) {

@@ -10,5 +10,5 @@
   - Note: they still end up visible in the built JS (static site). Worst case someone burns the monthly quota.
     Rotate in the Metered dashboard if that ever happens, and set a usage alert there.
 
-## Open rules questions
-- Win at 10 or 11? Stick the dealer? Going alone? Look and feel?
+## Status
+See DESIGN.md for rules and architecture. Waiting on: look and feel, bot difficulty, chat.

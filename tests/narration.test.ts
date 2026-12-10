@@ -7,15 +7,15 @@ const res = (o: Partial<HandResult>): HandResult => ({ makerTeam: 0, tricks: [3,
 describe('points narration', () => {
   it('reads by what was taken', () => {
     expect(pointsClips(res({}))).toEqual(['team_1', 'takes_the_point']);
-    expect(pointsClips(res({ scoringTeam: 1, points: 2, euchred: true }))).toEqual(['team_2', 'takes_two_points']);
-    expect(pointsClips(res({ points: 2, march: true }))).toEqual(['team_1', 'takes_all_five_tricks']);
-    expect(pointsClips(res({ points: 4, march: true, alone: true }))).toEqual(['team_1', 'takes_four_points']);
+    expect(pointsClips(res({ makerTeam: 0, scoringTeam: 1, points: 2, euchred: true }))).toEqual(['team_1', 'has_been_euchred', PAUSE, 'team_2', 'takes_two_points']);
+    expect(pointsClips(res({ points: 2, march: true }))).toEqual(['team_1', 'takes_all_five_tricks', PAUSE, 'team_1', 'takes_two_points']);
+    expect(pointsClips(res({ points: 4, march: true, alone: true }))).toEqual(['team_1', 'takes_all_five_tricks', PAUSE, 'team_1', 'takes_four_points']);
   });
-  it('a lone sweep worth only 2 (4-point rule off) is still "all five tricks"', () => {
-    expect(pointsClips(res({ points: 2, march: true, alone: true }))).toEqual(['team_1', 'takes_all_five_tricks']);
+  it('a lone sweep worth only 2 (4-point rule off) reads "takes two points"', () => {
+    expect(pointsClips(res({ points: 2, march: true, alone: true }))).toEqual(['team_1', 'takes_all_five_tricks', PAUSE, 'team_1', 'takes_two_points']);
   });
   it('a euchre worth 1 (2-point rule off) reads "takes the point"', () => {
-    expect(pointsClips(res({ scoringTeam: 1, points: 1, euchred: true }))).toEqual(['team_2', 'takes_the_point']);
+    expect(pointsClips(res({ makerTeam: 0, scoringTeam: 1, points: 1, euchred: true }))).toEqual(['team_1', 'has_been_euchred', PAUSE, 'team_2', 'takes_the_point']);
   });
 });
 

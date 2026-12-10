@@ -95,6 +95,7 @@ async function drain(): Promise<void> {
       if (id === PAUSE) { await new Promise((r) => window.setTimeout(r, 320)); continue; }
       const b = await load(`${base}audio/narration/${id}.mp3`);
       if (!b) continue;
+      (window as unknown as { __voiceLog?: string[] }).__voiceLog?.push(id);
       await new Promise<void>((res) => {
         playBuffer(b, audioPrefs.voice, res);
         window.setTimeout(res, b.duration * 1000 + 300);

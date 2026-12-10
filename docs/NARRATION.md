@@ -34,15 +34,18 @@ No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. T
 | id | Reads as | Used when | Status |
 |---|---|---|---|
 | `takes_the_point` | Team 1 **takes the point** | 1 point (normal hand; euchre with the 2-point rule off) | in |
+| `has_been_euchred` | Team 1 **has been euchred** | the makers were set; followed (after a pause) by "Team 2 takes two points" | in |
 | `takes_two_points` | Team 2 **takes two points** | euchre (2 points) | in |
-| `takes_all_five_tricks` | Team 1 **takes all five tricks** | a march | in |
-| `takes_four_points` | Team 2 **takes four points** | a lone sweep worth 4 | in |
+| `takes_all_five_tricks` | Team 1 **takes all five tricks** | a march; followed (after a pause) by "Team 1 takes two points / four points" | in |
+| `takes_four_points` | Team 2 **takes four points** | the points line after a lone sweep worth 4 | in |
 | `is_in_the_barn` | Team 2 **is in the barn** | the FIRST team to reach one point from winning | in |
 | `has_joined_the_barn` | Team 1 **has joined the barn** | the SECOND team arriving while the other is already in the barn | in |
 | `has_won_the_game` | Team 1 **has won the game** | game over | in |
 
+Hand results are one or two sentences: WHAT happened, then the POINTS it earned (normal hand = just "takes the point").
+
 Sentences play only when every clip in them exists, so missing predicates keep things silent instead of saying a bare "Player 3".
 A lone call is two sentences: "Player 3 has ordered it up." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-Total planned: 26 clips; 14 are in.
+Total planned: 27 clips; 15 are in.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

@@ -2,12 +2,19 @@ import type { HandResult } from './engine/types';
 
 export const PAUSE = '|';
 
-/** "Team N" + what they took. A march reads "takes all five tricks"; a lone sweep worth 4 reads "takes four points". */
+/**
+ * Hand results are one or two sentences: what happened, then the points it earned.
+ *   normal hand: "Team 1 takes the point."
+ *   euchre:      "Team 1 has been euchred." (pause) "Team 2 takes two points."
+ *   march:       "Team 1 takes all five tricks." (pause) "Team 1 takes two points / four points."
+ */
 export function pointsClips(r: HandResult): string[] {
-  const clip = r.march && !r.euchred
-    ? (r.alone && r.points === 4 ? 'takes_four_points' : 'takes_all_five_tricks')
-    : ({ 1: 'takes_the_point', 2: 'takes_two_points' } as Record<number, string>)[r.points];
-  return clip ? [`team_${r.scoringTeam + 1}`, clip] : [];
+  const pts = ({ 1: 'takes_the_point', 2: 'takes_two_points', 4: 'takes_four_points' } as Record<number, string>)[r.points];
+  if (!pts) return [];
+  const scored = [`team_${r.scoringTeam + 1}`, pts];
+  if (r.euchred) return [`team_${r.makerTeam + 1}`, 'has_been_euchred', PAUSE, ...scored];
+  if (r.march) return [`team_${r.scoringTeam + 1}`, 'takes_all_five_tricks', PAUSE, ...scored];
+  return scored;
 }
 
 /**

@@ -155,7 +155,7 @@ export class App {
     switch (ev.type) {
       case 'deal': return { text: `${nm(ev.dealer)} is dealing`, clips: [p(ev.dealer), 'is_dealing'] };
       case 'pass': return { text: `${nm(ev.seat)} passed`, clips: [p(ev.seat), 'has_passed'] };
-      case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_ordered_it_up', ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
+      case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'ordered_it_up', ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'call': return { text: `${nm(ev.seat)} called ${SUIT_WORD[ev.suit]}${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_called', SUIT_WORD[ev.suit], ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'stuck': return { text: `${nm(ev.seat)} is stuck: must call trump`, clips: [p(ev.seat), 'is_stuck'] };
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };

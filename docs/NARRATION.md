@@ -18,7 +18,7 @@ No "you" clip (everyone is "Player N"); your own turn is the synthesized ding. T
 |---|---|
 | `is_dealing` | Player 2 **is dealing** |
 | `has_passed` | Player 3 **has passed** |
-| `has_ordered_it_up` | Player 4 **has ordered it up** |
+| `ordered_it_up` | Player 4 **ordered it up** (in) |
 | `has_called` | Player 1 **has called** + suit |
 | `is_going_alone` | Player 1 **is going alone** (in) |
 | `is_stuck` | Player 3 **is stuck** (stick the dealer: dealer must call) |
@@ -47,5 +47,5 @@ Hand results are one or two sentences: WHAT happened, then the POINTS it earned 
 Sentences play only when every clip in them exists, so missing predicates keep things silent instead of saying a bare "Player 3".
 A lone call is two sentences: "Player 3 has ordered it up." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-Total planned: 27 clips; 15 are in.
+Total planned: 27 clips; 16 are in.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

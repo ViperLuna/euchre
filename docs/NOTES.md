@@ -33,5 +33,5 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 ## Card keeper (in progress)
 - `src/ui/keeper.ts` + `keeperData.ts` (solver-generated cover poses, tilt needed). Set 1: big card face-up bottom, small card face-down cover; set 2: cards square up, flip, big card face-up covers small. Preview: Settings → Preview card keeper.
 - In the barn (target-1): both cards square up, flip face-down together, merge into one barn card (replaces the separate third card).
-- Still to do: put keepers in the live table (stage corners) when score style = Cards, barn card art (placeholder SVG).
+- Live: keepers sit in the top corners when Settings → Score display = Card keeper (Team 1 ♠ left, Team 2 ♥ right); HUD shows team labels only. Barn art = plain SVG barn.
 - HUD scores now change only after hand-over narration finishes (`shownScores`, `whenQuiet()`), before the Next hand window.

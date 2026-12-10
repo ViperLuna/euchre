@@ -95,12 +95,13 @@ export class Keeper {
     this.small = mk('small');
     this.big = mk('big');
     this.barn = mk('barn');
-    (this.barn.querySelector('.kfront') as HTMLElement).innerHTML = `<div class="kface barnface">${BARN_SVG}<small>one to go</small></div>`;
+    (this.barn.querySelector('.kfront') as HTMLElement).innerHTML = `<div class="kface barnface">${BARN_SVG}</div>`;
     parent.appendChild(this.el);
     this.size(opts.cw);
   }
 
   size(cw: number): void {
+    if (cw === this.opts.cw && this.el.style.width) return;
     this.opts.cw = cw;
     this.el.style.setProperty('--kw', `${cw}px`);
     this.el.style.setProperty('--kh', `${cw * 1.4}px`);
@@ -115,7 +116,7 @@ export class Keeper {
     this.base = { keeperX };
     this.barn.style.transform = `translate(${keeperX}px, 0)`;
     this.barn.style.zIndex = '5';
-    if (this.target) this.set(this.target, this.last.score, this.last.barn);
+    if (this.target) this.set(this.target, this.last.score, this.last.barn, true);
   }
   private base = { keeperX: 0 };
   private last = { score: 0, barn: false };
@@ -124,7 +125,8 @@ export class Keeper {
   private barnTimer = 0;
   private bigWasBottom: boolean | null = null;
 
-  set(target: number, score: number, inBarn: boolean): void {
+  set(target: number, score: number, inBarn: boolean, force = false): void {
+    if (!force && this.target === target && this.last.score === score && this.last.barn === inBarn) return;
     const bigIsBottom = keeperPoseFor(target, score).bottomIs === 'big';
     // crossing between the two sets: square the cards up, flip, then slide again from the new arrangement
     if (this.bigWasBottom !== null && this.bigWasBottom !== bigIsBottom && this.target === target && !inBarn) {

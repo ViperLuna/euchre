@@ -23,6 +23,7 @@ export class App {
   readonly table: Table;
   readonly ui: UiState;
   private view!: PublicState;
+  private keepers: Keeper[] = [];
   /** scores as shown: only change after the hand-over narration is done */
   private shownScores: [number, number] = [0, 0];
   private queue: Step[] = [];
@@ -297,10 +298,12 @@ export class App {
     const v = this.view;
     const target = v.rules.pointsToWin;
     const mineTeam = this.cfg.human === null ? -1 : teamOf(this.cfg.human);
+    const cards = prefs.scoreStyle === 'cards';
+    this.updateKeepers(cards, target);
     const score = (t: number) => {
       const sc = this.shownScores[t];
       const barn = sc === target - 1;
-      return `<div class="score t${t}${mineTeam === t ? ' mine' : ''}"><div><span class="lbl">Team ${t + 1}${mineTeam === t ? ' (you)' : ''}</span><span class="num">${barn ? BARN : sc}</span></div></div>`;
+      return `<div class="score t${t}${mineTeam === t ? ' mine' : ''}"><div><span class="lbl">Team ${t + 1}${mineTeam === t ? ' (you)' : ''}</span><span class="num">${cards ? '' : barn ? BARN : sc}</span></div></div>`;
     };
     let mid = '';
     if (v.phase === 'bid1') mid = `<b>Round 1</b><br>${this.cardHtml(v.upcard)} turned up`;
@@ -313,6 +316,26 @@ export class App {
     $('hud').innerHTML = `${score(0)}<div class="hud-mid">${mid}</div>${score(1)}<button class="iconbtn" id="menu-btn" aria-label="Menu">☰</button>`;
     $('menu-btn').onclick = () => { unlockAudio(); this.openGameMenu(); };
   }
+  /** traditional card keepers sit in the top corners of the table */
+  private updateKeepers(on: boolean, target: number): void {
+    if (!on) { this.keepers.forEach((k) => k.destroy()); this.keepers = []; return; }
+    const stage = $('stage');
+    const cw = Math.round(Math.max(34, Math.min(56, stage.clientWidth * 0.12)));
+    if (this.keepers.length === 0) {
+      const mk = (suit: 'S' | 'H', left: boolean) => {
+        const k = new Keeper(stage, { cw, suit, mirrorX: left, mirrorY: true, barnSide: left ? 'right' : 'left' });
+        k.el.style.top = '8px';
+        if (left) k.el.style.left = '8px'; else k.el.style.right = '8px';
+        return k;
+      };
+      this.keepers = [mk('S', true), mk('H', false)];
+    }
+    this.keepers.forEach((k, t) => {
+      k.size(cw);
+      k.set(target, this.shownScores[t], this.shownScores[t] === target - 1);
+    });
+  }
+
   private cardHtml(c: number): string {
     const red = suitOf(c) === 'H' || suitOf(c) === 'D';
     return `<b class="${red ? 'red' : ''}">${cardName(c)}</b>`;

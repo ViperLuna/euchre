@@ -69,6 +69,17 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
   flips face-up when the team enters the barn; it stays until the game ends. Art: Viper's image if supplied, else a drawn SVG placeholder.
   Narration: [team_N] + in_the_barn, played once when a team first enters the barn (optional if repetitive).
 
+## Spectators and saves (from Viper)
+- Spectator mode: (a) watch an all-bot game (pause, speed, optional show-all-hands); (b) join a live game by room code as a spectator.
+  Live spectators get the same redacted view as players (no hands). Cap ~6 spectators (each is a host connection; tune on real devices).
+  Open: spectator takes a vacated seat with host approval (proposed yes).
+- Saving: EVERY action autosaves (rules, seats, hands, current trick, scores, turn, shuffle/RNG state so a deal can't be re-rolled).
+  Two slots per browser: one local (vs bots) and one online-hosted game. Host resumes on reload (reclaims same room code,
+  retries ~40s then new code), holds human seats until they rejoin.
+- Guests/spectators store only room code + name + seat token; auto-rejoin and receive a fresh view from the host.
+- Host is the server: if the host never returns the game is paused for everyone. Saves are per-browser; add export/import save files.
+- Saves are versioned and validated (reject corrupt/old saves gracefully).
+
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).
 - Bot difficulty levels (default: one decent bot first).

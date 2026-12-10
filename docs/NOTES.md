@@ -21,3 +21,4 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Same Metered credential is already in Brummy's public repo; if quota is ever abused, rotate it and update both projects.
 - Some home routers (e.g. Spectrum Security Shield) block WebRTC entirely; relay can't fix it. Players there may need mobile data.
 - Narration is recorded mp3s keyed by id (Viper supplies files; we wire them).
+- DECIDED (Viper): reuse Brummy's card sfx (lift_1-3, down_1-3, shuffle_1-4) copied into public/audio/sfx/. The turn 'ding' is synthesized in WebAudio (no asset).

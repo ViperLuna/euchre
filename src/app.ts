@@ -84,6 +84,7 @@ export class App {
     this.queue = [];
     this.busy = false;
     this.ui.shownTrick = []; this.ui.shownTrickNo = 0; this.ui.sweepTo = null; this.ui.selected = null; this.alone = false;
+    this.shownScores = [0, 0];
     this.view = this.viewOf(state);
     this.closeSheet();
     saveLocal(this.cfg, state);

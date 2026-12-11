@@ -113,3 +113,13 @@ body { position: fixed; inset: 0; }
 .requests { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; width: min(92%, 380px); }
 .requests .panel { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: rgba(0,0,0,.85); border-radius: 12px; font-size: 14px; }
 .requests .btn { min-height: 36px; padding: 6px 12px; }
+
+/* last-trick peek */
+.peek { --cw: 56px; --ch: 78px; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-areas: ". t ." "l . r" ". b ."; gap: 6px; justify-items: center; align-items: center; margin: 8px 0; }
+.peek .p2 { grid-area: t; } .peek .p1 { grid-area: l; } .peek .p3 { grid-area: r; } .peek .p0 { grid-area: b; }
+.peek .card { position: relative; transform: none; transition: none; touch-action: auto; }
+.peek .pk { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 100px; justify-content: center; }
+.peek .pk.won .card .face { outline: 3px solid var(--gold); outline-offset: 1px; }
+.pk-name { font-size: 12px; text-align: center; opacity: .9; } .pk-name small { opacity: .7; }
+.pk-win, .pk-lead { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.pk-win { background: var(--gold); color: #1a1a1a; } .pk-lead { background: rgba(255,255,255,.18); }

@@ -1,6 +1,6 @@
 import { Keeper } from './ui/keeper';
 import { botAction, type BotLevel } from './engine/bot';
-import { SUIT_SYMBOL, cardName, suitOf } from './engine/cards';
+import { RANK_LABEL, SUIT_SYMBOL, cardName, rankOf, suitOf } from './engine/cards';
 import { applyAction, legalPlays, newGame, teamOf } from './engine/game';
 import { publicView, type PublicState } from './engine/view';
 import { CLASSIC_RULES, SUITS, type Action, type GameEvent, type GameState, type HandResult, type RuleSet, type Seat, type Suit } from './engine/types';
@@ -436,7 +436,9 @@ export class App {
       mid = `<b class="${red ? 'red' : ''}">${SUIT_SYMBOL[v.trump]} ${SUIT_WORD[v.trump]}</b> · Player ${v.maker! + 1}${v.alone ? ' alone' : ''}<br>Tricks ${v.tricksWon[0]} – ${v.tricksWon[1]}`;
     } else if (v.phase === 'handOver') mid = '<b>Hand over</b>';
     else if (v.phase === 'gameOver') mid = `<b>Team ${v.winner! + 1} wins</b>`;
-    $('hud').innerHTML = `${score(0)}<div class="hud-mid">${mid}</div>${score(1)}<button class="iconbtn" id="menu-btn" aria-label="Menu">☰</button>`;
+    $('hud').innerHTML = `${score(0)}<div class="hud-mid">${mid}</div>${score(1)}${v.lastTrick ? '<button class="iconbtn" id="peek-btn" aria-label="Last trick" title="Last trick">↶</button>' : ''}<button class="iconbtn" id="menu-btn" aria-label="Menu">☰</button>`;
+    const peek = document.getElementById('peek-btn');
+    if (peek) peek.onclick = () => this.openLastTrick();
     $('menu-btn').onclick = () => { unlockAudio(); this.openGameMenu(); };
   }
   /** traditional card keepers sit in the top corners of the table */
@@ -954,6 +956,27 @@ export class App {
       else if (a === 'settings') this.openSettings(() => this.openMenu());
       else if (a === 'how') this.openHow(() => this.openMenu());
     };
+  }
+
+  /** The previous trick, laid out the way the table looks to you: you at the bottom, partner across, opponents left and right. */
+  private openLastTrick(): void {
+    const v = this.view, lt = v.lastTrick;
+    if (!lt) return;
+    const viewer = v.viewer ?? 3;
+    const slot: string[] = ['', '', '', ''];
+    const names = this.ui.names;
+    lt.plays.forEach((pl, i) => {
+      const su = suitOf(pl.card), rk = RANK_LABEL[rankOf(pl.card)], red = su === 'H' || su === 'D';
+      const rel = (pl.seat - viewer + 4) % 4;
+      const tag = `${pl.seat === lt.winner ? '<span class="pk-win">won</span>' : ''}${i === 0 ? '<span class="pk-lead">led</span>' : ''}`;
+      slot[rel] = `<div class="pk${pl.seat === lt.winner ? ' won' : ''}"><div class="card"><div class="face${red ? ' red' : ''}"><div class="corner tl">${rk}<small>${SUIT_SYMBOL[su]}</small></div><div class="pip">${SUIT_SYMBOL[su]}</div><div class="corner br">${rk}<small>${SUIT_SYMBOL[su]}</small></div></div></div><div class="pk-name">${names[pl.seat]} ${tag}</div></div>`;
+    });
+    for (let r = 0; r < 4; r++) if (!slot[r]) { const seat = (viewer + r) % 4; slot[r] = `<div class="pk none"><div class="pk-name">${names[seat]}<br><small>${v.sitOut === seat ? 'sat out' : ''}</small></div></div>`; }
+    const s = this.sheet(`<h2>Last trick</h2>
+      <div class="peek"><div class="p2">${slot[2]}</div><div class="p1">${slot[1]}</div><div class="p3">${slot[3]}</div><div class="p0">${slot[0]}</div></div>
+      <p>Trick won by <b>${names[lt.winner]}</b>.</p>
+      <div class="menu-list"><button class="btn primary" data-a="back">Back to the game</button></div>`);
+    s.onclick = (e) => { if ((e.target as HTMLElement).dataset.a === 'back') this.closeSheet(); };
   }
 
   private openGameMenu(): void {

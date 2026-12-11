@@ -14,13 +14,44 @@ const base = import.meta.env.BASE_URL;
 const buffers = new Map<string, AudioBuffer | null>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
+let silentEl: HTMLAudioElement | null = null;
+// Tiny silent WAV (0.1 s, 8 kHz mono). Playing it through an <audio> element moves iOS to the "playback"
+// audio session, so Web Audio is heard even with the ring/silent switch on mute.
+function silentWavUrl(): string {
+  const n = 800, b = new Uint8Array(44 + n);
+  const w = (o: number, str: string) => { for (let i = 0; i < str.length; i++) b[o + i] = str.charCodeAt(i); };
+  const d = new DataView(b.buffer);
+  w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true);
+  b.fill(128, 44);
+  let bin = ''; b.forEach((v) => { bin += String.fromCharCode(v); });
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
+
 export function unlockAudio(): void {
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = 'playback';
+  } catch { /* unsupported */ }
+  try {
+    if (!silentEl) {
+      silentEl = new Audio(silentWavUrl());
+      silentEl.loop = true;
+      silentEl.setAttribute('playsinline', '');
+    }
+    void silentEl.play().catch(() => { /* needs a gesture; next tap retries */ });
+  } catch { /* no audio element */ }
   try {
     if (!ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       ctx = new AC();
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') void ctx.resume();
+    // Play one silent buffer inside the gesture: the classic iOS unlock.
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
   } catch { /* no audio available */ }
 }
 
@@ -137,4 +168,9 @@ async function drain(): Promise<void> {
     }
   }
   speaking = false;
+}
+
+// iOS suspends audio when the app goes to the background or a call interrupts; the next touch brings it back.
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') unlockAudio(); }, { passive: true });
 }

@@ -38,6 +38,8 @@ interface Item {
   down: boolean;
   x: number; y: number; rot: number; scale: number; z: number;
   opacity?: number;
+  /** relative seat a freshly created card should fly in from (default: the dealer) */
+  fromRel?: number;
   dim?: boolean; glow?: boolean; mine?: boolean; snap?: boolean; toss?: boolean;
   /** set for cards in another seat's hand, so a hide/show toggle can reuse the same element and flip it in place */
   seat?: number;
@@ -243,7 +245,7 @@ export class Table {
         const a = this.seatAnchor(this.relOf(ui.sweepTo, v), m);
         x = a.x; y = a.y; rot = rot + (spin > 0 ? 50 : -50); scale = 0.5; opacity = 0;
       }
-      items.push({ key: `c${p.card}`, card: p.card, down: false, x, y, rot, scale, z: 60 + i, opacity, toss: true });
+      items.push({ key: `c${p.card}`, card: p.card, down: false, x, y, rot, scale, z: 60 + i, opacity, toss: true, fromRel: rel });
     });
 
     this.apply(items, v, m, resize);
@@ -275,10 +277,11 @@ export class Table {
         this.stage.appendChild(el);
         this.els.set(it.key, el);
         el.dataset.key = it.key;
-        el.style.transform = `translate(${spawn.x - m.cw / 2}px, ${spawn.y - m.ch / 2}px) rotate(0deg) scale(.4)`;
+        const from = it.fromRel !== undefined ? this.seatAnchor(it.fromRel, m) : spawn;
+        el.style.transform = `translate(${from.x - m.cw / 2}px, ${from.y - m.ch / 2}px) rotate(0deg) scale(.4)`;
         el.style.opacity = '0';
         void el.offsetWidth;
-        el.style.transitionDelay = `${(spawnIdx++ % 24) * 45}ms`;
+        if (it.fromRel === undefined) el.style.transitionDelay = `${(spawnIdx++ % 24) * 45}ms`;
         window.setTimeout(() => { if (el) el.style.transitionDelay = ''; }, 1500);
       }
       if (it.card !== null && el.dataset.card !== String(it.card)) {

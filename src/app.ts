@@ -279,7 +279,8 @@ export class App {
 
   private render(): void {
     const oppCards = prefs.oppCards === 'on' || (prefs.oppCards === 'auto' && $('stage').clientWidth >= 700);
-    this.ui.oppCards = oppCards;
+    // when spectating there is no hand of your own: hidden hands must turn into card backs, never vanish
+    this.ui.oppCards = oppCards || this.cfg.human === null;
     this.table.render(this.view, this.ui);
     this.renderHud();
     this.renderControls();

@@ -19,7 +19,7 @@ Reads: "Player 3 ordered it up." (pause) "Hearts are trump."  /  "Player 3 has c
 | id | Reads as |
 |---|---|
 | `is_dealing` | Player 2 **is dealing** (in; copied from Brummy, same voice) |
-| `has_passed` | Player 3 **has passed** (in) |
+| ~~`has_passed`~~ | Retired: too redundant. Passing now plays a synthesized falling two-note cue (`passSound()` in sounds.ts). Clip file kept but unused. |
 | `ordered_it_up` | Player 4 **ordered it up** (in) |
 | `has_called` | Player 1 **has called** (round 2; followed by the trump sentence) (in) |
 | `is_going_alone` | Player 1 **is going alone** (in) |

@@ -5,7 +5,7 @@ import { applyAction, legalPlays, newGame, teamOf } from './engine/game';
 import { publicView, type PublicState } from './engine/view';
 import { CLASSIC_RULES, SUITS, type Action, type GameEvent, type GameState, type HandResult, type RuleSet, type Suit } from './engine/types';
 import { PAUSE, barnClips, pointsClips } from './narration';
-import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio, whenQuiet } from './sounds';
+import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio, whenQuiet, passSound } from './sounds';
 import { clearLocal, loadLocal, loadRules, prefs, saveLocal, savePrefs, saveRules, type LocalConfig } from './saves';
 import { Table, type SortMode, type UiState } from './ui/table';
 
@@ -138,6 +138,7 @@ export class App {
         case 'deal':
           this.ui.shownTrick = []; this.ui.shownTrickNo = 0; this.ui.sweepTo = null; this.alone = false; this.ui.hideUpcard = false;
           sfx('shuffle'); this.render(); await this.delay(1500); break;
+        case 'pass': passSound(); this.render(); await this.delay(800); break;
         case 'pickup': sfx('lift'); this.render(); await this.delay(650); break;
         case 'discard': sfx('down'); this.render(); await this.delay(550); break;
         case 'play':
@@ -162,7 +163,7 @@ export class App {
     const nm = (s: number) => `Player ${s + 1}`;
     switch (ev.type) {
       case 'deal': return { text: `${nm(ev.dealer)} is dealing`, clips: [p(ev.dealer), 'is_dealing'] };
-      case 'pass': return { text: `${nm(ev.seat)} passed`, clips: [p(ev.seat), 'has_passed'] };
+      case 'pass': return { text: `${nm(ev.seat)} passed`, clips: [] };
       case 'orderUp': return { text: `${nm(ev.seat)} ordered it up${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'ordered_it_up', ...this.trumpClips(v.trump), ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'call': return { text: `${nm(ev.seat)} called ${SUIT_WORD[ev.suit]}${ev.alone ? ' and is going alone' : ''}`, clips: [p(ev.seat), 'has_called', ...this.trumpClips(ev.suit), ...(ev.alone ? [PAUSE, p(ev.seat), 'is_going_alone'] : [])] };
       case 'stuck': return { text: `${nm(ev.seat)} must call trump`, clips: [p(ev.seat), 'must_call_trump'] };

@@ -73,6 +73,24 @@ export function ding(): void {
   });
 }
 
+/** A soft, low, falling two-note "pass" cue (generated in code). Deliberately unlike the turn ding. */
+export function passSound(): void {
+  if (!ctx || ctx.state !== 'running' || audioPrefs.muted || audioPrefs.sfx <= 0) return;
+  const t = ctx.currentTime;
+  [[392, 0], [293.7, 0.09]].forEach(([f, d]) => {
+    const o = ctx!.createOscillator();
+    const g = ctx!.createGain();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.22 * Math.max(audioPrefs.sfx, 0.2), t + d + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.22);
+    o.connect(g).connect(ctx!.destination);
+    o.start(t + d);
+    o.stop(t + d + 0.25);
+  });
+}
+
 // ---- narration: clips play one after another. A sentence plays only if every REQUIRED clip in it exists, so a half-recorded
 // set stays silent instead of saying a bare "Player 3". An id starting with '?' is optional: spoken if the file exists,
 // skipped if not. '|' in a list is a short pause between two sentences.

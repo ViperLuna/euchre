@@ -118,6 +118,9 @@ export class Table {
     stage.appendChild(this.sortbar);
     new ResizeObserver(() => { if (this.last) this.render(this.last.v, this.last.ui, true); }).observe(stage);
     stage.addEventListener('pointerdown', (e) => this.down(e));
+    const abort = () => this.abortDrag();
+    window.addEventListener('blur', abort);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) abort(); });
     window.addEventListener('pointermove', (e) => this.move(e));
     window.addEventListener('pointerup', (e) => this.up(e));
     window.addEventListener('pointercancel', (e) => this.up(e, true));
@@ -176,7 +179,13 @@ export class Table {
     let mine = viewer !== null ? v.myHand : [];
     const reveal = v.allHands;
     if (viewer === null && reveal) mine = reveal[3];
-    const baseOrder = ui.drag ? ui.drag.tempOrder.filter((c) => mine.includes(c)) : sortHand(mine, ui.sort, trump, ui.customOrder);
+    // a drag whose card is no longer in hand is stale (the release event was lost): drop it instead of hiding the hand
+    if (ui.drag && !mine.includes(ui.drag.id)) { ui.drag = null; this.cand = null; }
+    let baseOrder: number[];
+    if (ui.drag) {
+      const t = ui.drag.tempOrder.filter((c) => mine.includes(c));
+      baseOrder = [...t, ...mine.filter((c) => !t.includes(c))]; // never leave a card out
+    } else baseOrder = sortHand(mine, ui.sort, trump, ui.customOrder);
     const n = baseOrder.length;
     const step = n > 1 ? Math.min(m.cw * 0.64, (this.W - m.cw - 24) / (n - 1)) : 0;
     const x0 = this.W / 2 - (step * (n - 1)) / 2;
@@ -363,7 +372,13 @@ export class Table {
     const r = this.stage.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
+  /** forget any half-finished touch (lost pointerup, app switch, system gesture) and redraw the hand normally */
+  private abortDrag(): void {
+    this.cand = null;
+    if (this.last?.ui.drag) { this.last.ui.drag = null; this.render(this.last.v, this.last.ui); }
+  }
   private down(e: PointerEvent): void {
+    if (this.cand) this.abortDrag(); // a new touch while an old one never ended
     if (!this.last || this.last.v.viewer === null) return;
     const el = (e.target as HTMLElement).closest('.card') as HTMLElement | null;
     if (!el || !el.classList.contains('mine')) return;

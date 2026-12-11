@@ -64,7 +64,7 @@ body { position: fixed; inset: 0; }
 .sortbar button { font: inherit; font-size: 12px; font-weight: 600; background: rgba(0,0,0,.4); color: #f3f1e7; border: 1px solid transparent; border-radius: 8px; padding: 4px 9px; min-height: 28px; cursor: pointer; }
 .sortbar button.on { border-color: var(--gold); color: var(--gold); } .sortbar button:disabled { opacity: .35; }
 
-#overlay { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 12px; }
+#overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 12px; }
 #overlay.show { display: flex; }
 .sheet { background: #0c2a1f; border: 1px solid rgba(232,199,102,.4); border-radius: 16px; padding: 18px; width: min(94vw, 460px); max-height: 92dvh; overflow: auto; }
 .sheet h2 { margin: 0 0 10px; font-size: 20px; color: var(--gold); } .sheet h3 { margin: 14px 0 6px; font-size: 14px; color: var(--gold); text-transform: uppercase; letter-spacing: .05em; }
@@ -75,7 +75,7 @@ body { position: fixed; inset: 0; }
 .field input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--gold); }
 .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 
-#splash { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #145a3f, #06180f); }
+#splash { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #145a3f, #06180f); }
 #splash.hide { display: none; }
 .splash-box { text-align: center; } .splash-box h1 { font-size: 56px; margin: 4px 0 20px; letter-spacing: .06em; color: var(--gold); }
 .splash-suits { font-size: 34px; letter-spacing: .3em; opacity: .8; }

@@ -35,3 +35,14 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - In the barn (target-1): both cards square up, flip face-down together, merge into one barn card (replaces the separate third card).
 - Live: keepers sit in the top corners when Settings → Score display = Card keeper (Team 1 ♠ left, Team 2 ♥ right); HUD shows team labels only. Barn art = plain SVG barn.
 - HUD scores now change only after hand-over narration finishes (`shownScores`, `whenQuiet()`), before the Next hand window.
+
+## Multiplayer (built, needs a real two-device test)
+- `src/net/transport.ts` (PeerJS `euchre-<CODE>` rooms + same-browser BroadcastChannel transport for tests, `?net=local`), `src/net/session.ts` (HostSession / GuestSession), `src/net/turnConfig.ts` (Metered creds from env only).
+- Host browser runs the engine and is Player 4 (seat 3, Team 2). Guests sit at Player 2, 1, 3 (in that order, or tap "Sit here" in the lobby). Empty seats are bots. A dropped player gets 5 s grace, then a bot plays their turns until they return (same token, or same name from a new browser).
+- Each person gets `publicView(state, seat)` + the events (the dealer's discard card is blanked for everyone else). Spectators get the null-viewer view. Guests rebuild a display-only GameState from the view (`stateFromView`), only their own hand is real.
+- Spectators: cap 3. They ask for a seat; host approves/declines (floating prompt) or the host's "seat next spectator automatically" option seats the first in line (also fills a seat that opens when someone leaves on purpose).
+- Saves (separate slots): `euchre.save.local` (solo), `euchre.save.online` (host: members+tokens+state, reopens the same room code on reload, newest of host/join save wins at boot), `euchre.join` (guest/spectator: code+name+token, auto-rejoin, 20 retries every 3 s).
+- Export files: `{app:'euchre', format:1, kind:'solo'|'online', state, cfg | online:{hostName, level, guests:[{name,seat}]}}`. Loading an online file reopens a room; players rejoin by their old name. Wrong kind is refused with a clear message.
+- Test helper: `?profile=x` gives a tab its own saves; `?net=local` uses BroadcastChannel instead of PeerJS (works across tabs of one browser).
+- NOT verified here: real WebRTC through PeerJS + Metered (the sandbox can't reach them). First real test: host on PC, join on phone with mobile data.
+- Not built yet: chat, turn timer, host-chosen seat swapping after the start, "defend alone"/farmer's hand/no-ace redeal.

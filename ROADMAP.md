@@ -13,8 +13,8 @@
 - Fixed: watch mode with hands hidden drew the bottom seat's card backs on top of Player 3's; hide/show now flips cards in place.
 
 ## Next
-1. Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume.
-2. Spectators (cap 3), seat-taking with host approval or auto-seat option; watch-bots mode (done locally).
+1. [built, needs a real two-device test] Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume, separate save slots + export/import files.
+2. [built, same test] Spectators (cap 3), seat requests with host approval or auto-seat option; watch-bots mode (done locally).
 3. [done, awaiting Viper test] Score keeper as cards (5/7/10/11) + barn card; Settings → Score display.
 4. Chat (mobile keyboard bug in Brummy: keep the chat button anchored to the visual viewport, reset scroll on blur).
 5. House rules: farmer's hand, no-ace redeal, defend alone.

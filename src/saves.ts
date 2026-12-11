@@ -7,7 +7,9 @@ export interface LocalConfig { mode: 'solo' | 'watch'; human: Seat | null; level
 export interface MemberSave { token: string; name: string; role: 'player' | 'spectator'; seat: number }
 export interface SaveFile { v: 1; savedAt: number; cfg: LocalConfig; state: GameState; }
 
-const LOCAL = 'euchre.save.local';
+/** `?profile=x` gives a tab its own saves, so several players can be tried out in one browser */
+const NS = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('profile') ?? '' : '';
+const LOCAL = `euchre${NS}.save.local`;
 
 export function saveLocal(cfg: LocalConfig, state: GameState): void {
   try {
@@ -39,7 +41,7 @@ export const saveRules = (r: RuleSet): void => localStorage.setItem(RULES, JSON.
 
 
 // ---- online: the host's own save slot (separate from the solo one) and what a guest needs to walk back in
-const ONLINE = 'euchre.save.online';
+const ONLINE = `euchre${NS}.save.online`;
 export interface OnlineSave {
   v: 1; savedAt: number; code: string; hostName: string; level: BotLevel; autoSeat: boolean;
   members: MemberSave[]; state: GameState;
@@ -59,7 +61,7 @@ export function loadOnline(): OnlineSave | null {
   } catch { return null; }
 }
 
-const JOIN = 'euchre.join';
+const JOIN = `euchre${NS}.join`;
 /** A guest or spectator only keeps the room code, their name and their seat token; the host holds the game. */
 export interface JoinSave { code: string; name: string; token: string; spectate: boolean; savedAt: number }
 export function saveJoin(j: Omit<JoinSave, 'savedAt'>): void { try { localStorage.setItem(JOIN, JSON.stringify({ ...j, savedAt: Date.now() })); } catch { /* ignore */ } }
@@ -72,8 +74,8 @@ export function loadJoin(): JoinSave | null {
   } catch { return null; }
 }
 export function makeToken(): string { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
-export function loadName(): string { return localStorage.getItem('euchre.name') ?? ''; }
-export function saveName(n: string): void { try { localStorage.setItem('euchre.name', n); } catch { /* ignore */ } }
+export function loadName(): string { return localStorage.getItem(`euchre${NS}.name`) ?? ''; }
+export function saveName(n: string): void { try { localStorage.setItem(`euchre${NS}.name`, n); } catch { /* ignore */ } }
 
 // ---- export / import files (same idea as Brummy: one app tag, a version, and which way it can be loaded)
 export interface ExportFile {

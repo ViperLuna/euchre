@@ -21,6 +21,10 @@ export interface UiState {
   /** the seat to highlight as "on turn" */
   turnSeat: Seat | null;
   hideUpcard: boolean;
+  /** hands turned face-up for a redeal (Farmer's hand / Ace, no face), by seat */
+  reveal: Record<number, number[]> | null;
+  /** a card that just arrived in your hand flies in from this seat instead of the dealer */
+  spawnFrom: number | null;
 }
 
 export interface TableCallbacks {
@@ -202,16 +206,30 @@ export class Table {
         dim: myTurnPlay && !v.legal.includes(card),
         glow: lifted,
         ...(viewer === null ? { seat: 3 } : {}),
+        ...(ui.spawnFrom !== null && ui.spawnFrom !== viewer ? { fromRel: this.relOf(ui.spawnFrom as Seat, v) } : {}),
       };
       if (dragging) { it.x = ui.drag!.x; it.y = ui.drag!.y; it.rot = 0; it.z = 1000; it.snap = true; it.scale = 1.08; }
       items.push(it);
     });
+
+    // ---- hands turned up for a redeal: a readable row in the middle, each card travelling in from its seat
+    if (!reveal && ui.reveal) {
+      Object.keys(ui.reveal).map(Number).forEach((seat, row) => {
+        const cards = sortHand(ui.reveal![seat], 'suit', null, []);
+        const sc = Math.min(0.85, (this.W - 24) / (m.cw * (0.55 * (cards.length - 1) + 1)));
+        const step = m.cw * sc * 0.58;
+        cards.forEach((card, i) => {
+          items.push({ key: `m${card}`, card, down: false, x: m.cx + (i - (cards.length - 1) / 2) * step, y: m.cy - m.ch * 0.78 + row * m.ch * 0.62, rot: 0, scale: sc, z: 70 + i, seat, fromRel: this.relOf(seat, v) });
+        });
+      });
+    }
 
     // ---- other seats
     for (let seat = 0; seat < 4; seat++) {
       if (seat === viewer || (viewer === null && seat === 3 && reveal)) continue;
       const rel = this.relOf(seat, v);
       const count = v.sitOut === seat ? 0 : v.handCounts[seat];
+      if (!reveal && ui.reveal?.[seat]) continue; // that hand is turned up in the middle of the table instead
       const faces = reveal ? sortHand(reveal[seat], 'suit', trump, []) : null;
       if (m.oppS <= 0) continue;
       const s = m.oppS;

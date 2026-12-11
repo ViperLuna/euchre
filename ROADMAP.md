@@ -19,3 +19,5 @@
 4. Chat (mobile keyboard bug in Brummy: keep the chat button anchored to the visual viewport, reset scroll on blur).
 5. House rules: farmer's hand, no-ace redeal, defend alone.
 6. Last-trick peek, narration clips (see docs/NARRATION.md), PWA icons/manifest.
+
+- [x] House rules: Farmer's hand, Ace no face (3 variants), Partner's Best (ace-no-face 'offsuit' wording to confirm).

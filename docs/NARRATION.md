@@ -55,4 +55,5 @@ In: `player_1`..`player_4`, `team_1`, `team_2`, `is_dealing`, `ordered_it_up`, `
 `takes_four_points`, `has_been_euchred`, `is_in_the_barn`, `has_joined_the_barn`, `has_won_the_game`.
 
 Still to record: nothing for v1.
+Optional (new house rules; sentences stay silent until recorded): `has_a_farmers_hand` "Player N has a Farmer's hand", `has_ace_no_face` "Player N has ace, no face".
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

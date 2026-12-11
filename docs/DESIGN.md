@@ -26,6 +26,11 @@ Browser Euchre (4 players, 2 partnerships) playable vs bots and other humans. Ho
 
 Deck: 24 cards (9-A). Left bower is trump. Presets: "Classic"; last-used rules remembered in the browser.
 
+### Redeal and swap house rules (all off by default, host-set, locked at start)
+- Farmer's hand: a hand of only 9s and 10s. Automatic redeal by the same dealer; the hand is turned up so everyone sees it.
+- Ace no face (select): `any` = at least one ace and no K/Q/J; `one` = exactly one ace, rest 9s/10s; `offsuit` = like `one` and nothing in the turned-up card's suit (interpretation of "one ace, no trump face"; to be confirmed with Viper). Automatic redeal, hand turned up.
+- Partner's Best: when a lone maker's partner sits out, maker hands partner one card, partner returns one (maker moves first, partner's card stays private).
+
 ### Trump must be broken (house rule)
 You may not lead trump unless trump has been **broken** or your hand is **all trump**.
 - Broken = any trump played on an earlier trick this hand (following or trumping in while void).

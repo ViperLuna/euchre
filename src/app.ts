@@ -18,9 +18,13 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const BARN = `<svg viewBox="0 0 32 32" aria-label="in the barn"><path d="M3 15 16 4l13 11v13H3Z" fill="#b3261e" stroke="#f4f1e6" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 28V18h10v10M11 18l10 10M21 18 11 28" fill="none" stroke="#f4f1e6" stroke-width="1.3"/></svg>`;
 const SUIT_WORD: Record<Suit, string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
-const ACTIVE = ['bid1', 'bid2', 'discard', 'play'];
+const ACTIVE = ['bid1', 'bid2', 'discard', 'swapGive', 'swapReturn', 'play'];
 /** the dealer's discard is private: everyone else just hears that a card went down */
-const redact = (events: GameEvent[], seat: number | null): GameEvent[] => events.map((ev) => (ev.type === 'discard' && ev.seat !== seat ? { ...ev, card: -1 } : ev));
+const redact = (events: GameEvent[], seat: number | null): GameEvent[] => events.map((ev) => {
+  if (ev.type === 'discard' && ev.seat !== seat) return { ...ev, card: -1 };
+  if ((ev.type === 'swapGive' || ev.type === 'swapReturn') && ev.seat !== seat && ev.to !== seat) return { ...ev, card: -1 }; // only the two partners see the swapped cards
+  return ev;
+});
 /** A guest or spectator only has a view, but the display code wants a game: rebuild one where only your own hand is real. */
 function stateFromView(v: PublicState): GameState {
   const { viewer, myHand, handCounts, legal, allHands, ...rest } = v;
@@ -57,7 +61,7 @@ export class App {
   constructor() {
     this.ui = {
       sort: prefs.sort, customOrder: prefs.customOrder, selected: null, drag: null, shownTrick: [], shownTrickNo: 0, sweepTo: null,
-      names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false,
+      names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false, reveal: null, spawnFrom: null,
     };
     const stage = $('stage');
     stage.appendChild($('controls'));
@@ -193,6 +197,15 @@ export class App {
     this.idle();
   }
 
+  /** the table as it was for the first deal of a hand that got redealt */
+  private mulliganView(view: PublicState, ev: Extract<GameEvent, { type: 'mulligan' }>): PublicState {
+    const v: PublicState = { ...view };
+    const mine = ev.hands.find((h) => h.seat === view.viewer);
+    if (mine) v.myHand = mine.cards.slice();
+    if (view.allHands) v.allHands = view.allHands.map((h, i) => ev.hands.find((x) => x.seat === i)?.cards.slice() ?? h);
+    return v;
+  }
+
   private async present(step: Step): Promise<void> {
     const { view, events } = step;
     this.view = view;
@@ -203,7 +216,8 @@ export class App {
       if (ev.type === 'play' && ev.seat !== view.viewer && !view.allHands) this.table.rekey(`b${ev.seat}.${view.handCounts[ev.seat]}`, `c${ev.card}`);
       if (ev.type === 'pickup' && ev.seat !== view.viewer) this.table.rekey(`c${ev.card}`, `b${ev.seat}.5`);
     }
-    for (const ev of events) {
+    for (let evIdx = 0; evIdx < events.length; evIdx++) {
+      const ev = events[evIdx];
       const { text, clips } = this.describe(ev, view);
       if (text) this.caption(text);
       if (clips.length) speak(clips);
@@ -211,7 +225,23 @@ export class App {
         case 'deal':
           this.ui.shownTrick = []; this.ui.shownTrickNo = 0; this.ui.sweepTo = null; this.alone = false; this.ui.hideUpcard = false;
           if (ev.handNo === 1) this.shownScores = [0, 0];
+          this.ui.reveal = null; this.view = view;
+          {
+            // a redeal is coming: show the hand that was dealt first (the viewer's own included), not the final one
+            const next = events[evIdx + 1];
+            if (next?.type === 'mulligan') this.view = this.mulliganView(view, next);
+          }
           sfx('shuffle'); this.render(); await this.delay(1500); break;
+        case 'mulligan': {
+          const rev: Record<number, number[]> = {};
+          for (const h of ev.hands) if (h.seat !== view.viewer) rev[h.seat] = h.cards;
+          this.ui.reveal = rev; sfx('lift'); this.render(); await this.delay(3200);
+          this.ui.reveal = null; break;
+        }
+        case 'swapGive': sfx('lift'); this.render(); await this.delay(750); break;
+        case 'swapReturn':
+          this.ui.spawnFrom = view.viewer === ev.to ? ev.seat : view.viewer === ev.seat ? ev.to : null;
+          sfx('down'); this.render(); await this.delay(850); this.ui.spawnFrom = null; break;
         case 'pass': passSound(); this.render(); await this.delay(800); break;
         case 'pickup': sfx('lift'); this.render(); await this.delay(650); break;
         case 'discard': sfx('down'); this.render(); await this.delay(550); break;
@@ -243,6 +273,14 @@ export class App {
       case 'stuck': return { text: `${nm(ev.seat)} must call trump`, clips: [p(ev.seat), 'must_call_trump'] };
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
+      case 'mulligan': {
+        const names = ev.hands.map((h) => `${nm(h.seat)} has ${h.reason === 'farmer' ? "a Farmer's hand" : 'an ace and no face'}`);
+        const clips: string[] = [];
+        ev.hands.forEach((h, i) => { if (i) clips.push(PAUSE); clips.push(p(h.seat), h.reason === 'farmer' ? 'has_a_farmers_hand' : 'has_ace_no_face'); });
+        return { text: `${names.join('. ')}. Redeal.`, clips };
+      }
+      case 'swapGive': return { text: `${nm(ev.seat)} passes a card to ${nm(ev.to)}`, clips: [] };
+      case 'swapReturn': return { text: `${nm(ev.seat)} sends one back`, clips: [] };
       case 'trumpBroken': return v.rules.trumpMustBeBroken ? { text: 'Trump has been broken', clips: ['trump_has_been_broken'] } : { text: '', clips: [] };
       case 'handOver':
         return { text: this.resultText(ev.result), clips: [...pointsClips(ev.result), ...barnClips(ev.scores, ev.result, v.rules.pointsToWin)] };
@@ -285,7 +323,7 @@ export class App {
     } else if (this.canAct()) {
       const key = `${g.handNo}:${g.trickNo}:${g.phase}:${g.turn}:${g.passed}:${g.trick.length}`;
       if (key !== this.dinged) { this.dinged = key; ding(); }
-      this.caption(g.phase === 'discard' ? 'Tap a card to discard' : g.phase === 'play' ? 'Your turn' : 'Your bid');
+      this.caption(g.phase === 'discard' ? 'Tap a card to discard' : g.phase === 'swapGive' ? `Tap a card to hand to ${this.ui.names[g.sitOut ?? 0].split(' · ')[0]}` : g.phase === 'swapReturn' ? `Tap a card to send back to ${this.ui.names[g.maker ?? 0].split(' · ')[0]}` : g.phase === 'play' ? 'Your turn' : 'Your bid');
     }
     this.scheduleBot();
   }
@@ -324,9 +362,12 @@ export class App {
   private onTap(card: number): void {
     if (!this.canAct()) return;
     const g = this.game, me = this.cfg.human!;
-    if (g.phase === 'discard' && me === g.dealer) {
-      if (this.ui.selected === card) { this.ui.selected = null; this.dispatch({ type: 'discard', seat: me, card }); }
-      else { this.ui.selected = card; sfx('lift'); this.refresh(); }
+    if ((g.phase === 'discard' && me === g.dealer) || g.phase === 'swapGive' || g.phase === 'swapReturn') {
+      if (this.ui.selected === card) {
+        this.ui.selected = null;
+        const act: Action = g.phase === 'discard' ? { type: 'discard', seat: me, card } : g.phase === 'swapGive' ? { type: 'swapGive', seat: me, card } : { type: 'swapReturn', seat: me, card };
+        this.dispatch(act);
+      } else { this.ui.selected = card; sfx('lift'); this.refresh(); }
       return;
     }
     if (g.phase === 'play') {
@@ -767,6 +808,9 @@ export class App {
       ${chk('euchreTwo', 'Euchre scores 2', 'Off: a euchre scores only 1.')}
       ${chk('aloneMarchFour', 'Alone march scores 4', 'Off: a lone sweep scores 2.')}
       ${chk('trumpMustBeBroken', 'Trump must be broken', "House rule: can't lead trump until it's been played, unless your hand is all trump.")}
+      ${chk('farmersHand', "Farmer's hand", 'A hand of only 9s and 10s is turned face-up and the same dealer redeals.')}
+      <label class="field"><span>Ace, no face<small>A hand with an ace and no K/Q/J is turned face-up and redealt.</small></span><select data-k="aceNoFace" data-str="1">${([['off', 'Off'], ['any', 'Any aces, no K/Q/J'], ['one', 'Exactly one ace, rest 9s/10s'], ['offsuit', 'One ace, none of the turned-up suit']] as const).map(([v, l]) => `<option value="${v}" ${(r.aceNoFace ?? 'off') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${chk('partnersBest', "Partner's Best", 'A lone maker hands one card to their partner, who hands one back, before play.')}
       <h3>Room</h3>
       <label class="field"><span>Bot skill</span><select data-n="level">${(['easy', 'normal', 'hard'] as BotLevel[]).map((l) => `<option ${this.net.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field"><span>Seat the next spectator automatically<small>When a seat opens, the first spectator who asked sits down. Off: you decide.</small></span><input type="checkbox" data-n="autoSeat"/></label>
@@ -775,7 +819,7 @@ export class App {
       const rules: RuleSet = { ...r };
       s.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]').forEach((el) => {
         const k = el.dataset.k!;
-        if (el instanceof HTMLSelectElement) (rules as unknown as Record<string, unknown>)[k] = Number(el.value);
+        if (el instanceof HTMLSelectElement) (rules as unknown as Record<string, unknown>)[k] = el.dataset.str ? el.value : Number(el.value);
         else (rules as unknown as Record<string, unknown>)[k] = (el as HTMLInputElement).checked;
       });
       const name = (s.querySelector('[data-n="name"]') as HTMLInputElement).value.trim() || 'Host';
@@ -915,7 +959,7 @@ export class App {
   private openGameMenu(): void {
     const g = this.game;
     const s = this.sheet(`<h2>Menu</h2>
-      <p>Rules in play: first to <b>${g.rules.pointsToWin}</b>${g.rules.stickTheDealer ? ', stick the dealer' : ''}${g.rules.allowAlone ? ', going alone' : ''}${g.rules.trumpMustBeBroken ? ', trump must be broken' : ''}.</p>
+      <p>Rules in play: first to <b>${g.rules.pointsToWin}</b>${g.rules.stickTheDealer ? ', stick the dealer' : ''}${g.rules.allowAlone ? ', going alone' : ''}${g.rules.trumpMustBeBroken ? ', trump must be broken' : ''}${g.rules.farmersHand ? ", Farmer's hand" : ''}${g.rules.aceNoFace && g.rules.aceNoFace !== 'off' ? ', ace no face' : ''}${g.rules.partnersBest ? ", Partner's Best" : ''}.</p>
       <div class="menu-list">
         <button class="btn primary" data-a="back">Back to the game</button>
         <button class="btn" data-a="settings">Settings</button>
@@ -956,6 +1000,9 @@ export class App {
       ${chk('euchreTwo', 'Euchre scores 2', 'Off: a euchre scores only 1.')}
       ${chk('aloneMarchFour', 'Alone march scores 4', 'Off: a lone sweep scores 2.')}
       ${chk('trumpMustBeBroken', 'Trump must be broken', "House rule: can't lead trump until it's been played, unless your hand is all trump.")}
+      ${chk('farmersHand', "Farmer's hand", 'A hand of only 9s and 10s is turned face-up and the same dealer redeals.')}
+      <label class="field"><span>Ace, no face<small>A hand with an ace and no K/Q/J is turned face-up and redealt.</small></span><select data-k="aceNoFace" data-str="1">${([['off', 'Off'], ['any', 'Any aces, no K/Q/J'], ['one', 'Exactly one ace, rest 9s/10s'], ['offsuit', 'One ace, none of the turned-up suit']] as const).map(([v, l]) => `<option value="${v}" ${(r.aceNoFace ?? 'off') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${chk('partnersBest', "Partner's Best", 'A lone maker hands one card to their partner, who hands one back, before play.')}
       <h3>Bots</h3>
       <label class="field"><span>Bot skill</span><select data-k="level">${(['easy', 'normal', 'hard'] as BotLevel[]).map((l) => `<option ${this.cfg.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" style="margin-top:14px"><button class="btn" data-a="cancel">Cancel</button><button class="btn primary" data-a="start">Deal</button></div>`);
@@ -968,7 +1015,7 @@ export class App {
       s.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]').forEach((el) => {
         const k = el.dataset.k!;
         if (k === 'level') return;
-        if (el instanceof HTMLSelectElement) (rules as unknown as Record<string, unknown>)[k] = Number(el.value);
+        if (el instanceof HTMLSelectElement) (rules as unknown as Record<string, unknown>)[k] = el.dataset.str ? el.value : Number(el.value);
         else (rules as unknown as Record<string, unknown>)[k] = (el as HTMLInputElement).checked;
       });
       const level = (s.querySelector('[data-k="level"]') as HTMLSelectElement).value as BotLevel;
@@ -1043,7 +1090,7 @@ export class App {
       <p><b>Bidding:</b> in round 1, order up the turned-up card's suit (the dealer picks it up and discards). If everyone passes, round 2: name any other suit. With "stick the dealer" on, the dealer must call.</p>
       <p><b>Play:</b> five tricks. Follow suit if you can. The left bower counts as trump, not its printed suit.</p>
       <p><b>Scoring:</b> makers take 3 or 4 tricks: 1 point. All five: 2. Alone and all five: 4. Euchred (makers take fewer than 3): the other team scores 2.</p>
-      <p><b>House rule:</b> with "trump must be broken", you can't lead trump until one has been played, unless your hand is all trump.</p>
+      <p><b>House rules</b> (set by the host before the game): "trump must be broken": you can't lead trump until one has been played, unless your hand is all trump. "Farmer's hand": a hand of only 9s and 10s is turned face-up and redealt. "Ace, no face": a hand with an ace and no K/Q/J is turned face-up and redealt. "Partner's Best": a lone maker hands a card to their partner, who hands one back.</p>
       <p><b>Controls:</b> tap a card to lift it, tap again to play it, or drag it up onto the table. Drag sideways to rearrange your hand. A card only switches the sort to "Mine" if it actually lands in a new spot.</p>
       <div class="row" style="margin-top:14px"><button class="btn primary" data-a="done">Back</button></div>`);
     s.onclick = (e) => { if ((e.target as HTMLElement).dataset.a === 'done') back(); };

@@ -70,6 +70,13 @@ export function botAction(s: GameState, seat: Seat, level: BotLevel, rand: () =>
     return { type: 'discard', seat, card: bestAfterDiscard(hand, s.trump!) };
   }
 
+  // Partner's Best: the maker gives away the card they need least; the partner sends back their strongest
+  if (s.phase === 'swapGive') return { type: 'swapGive', seat, card: bestAfterDiscard(hand, s.trump!) };
+  if (s.phase === 'swapReturn') {
+    const trump = s.trump!;
+    return { type: 'swapReturn', seat, card: hand.reduce((a, b) => (trickStrength(b, trump, trump) > trickStrength(a, trump, trump) ? b : a)) };
+  }
+
   // ---- play
   const legal = legalPlays(s, seat);
   if (legal.length === 1) return { type: 'play', seat, card: legal[0] };

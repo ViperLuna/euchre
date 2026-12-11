@@ -2,7 +2,7 @@ import { legalPlays } from './game';
 import type { GameState, Seat } from './types';
 
 /** What a given seat (or a spectator) is allowed to know: never anyone else's hand, the kitty or the RNG. */
-export type PublicState = Omit<GameState, 'hands' | 'kitty' | 'rng'> & {
+export type PublicState = Omit<GameState, 'hands' | 'kitty' | 'rng' | 'swapCard'> & {
   viewer: Seat | null;
   myHand: number[];
   handCounts: number[];
@@ -12,9 +12,10 @@ export type PublicState = Omit<GameState, 'hands' | 'kitty' | 'rng'> & {
 };
 
 export function publicView(s: GameState, viewer: Seat | null, revealAll = false): PublicState {
-  const { hands, kitty: _kitty, rng: _rng, ...rest } = s;
+  const { hands, kitty: _kitty, rng: _rng, swapCard: _swap, ...rest } = s;
   void _kitty;
   void _rng;
+  void _swap;
   return {
     ...structuredClone(rest),
     viewer,

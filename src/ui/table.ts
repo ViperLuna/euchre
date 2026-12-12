@@ -25,6 +25,14 @@ export interface UiState {
   reveal: Record<number, number[]> | null;
   /** a card that just arrived in your hand flies in from this seat instead of the dealer */
   spawnFrom: number | null;
+  /** keep the deck in the middle of the table even though the engine has moved on (the presenter is still playing the bid/discard) */
+  deckHold: boolean;
+  /** the deck is sliding off the table, towards the corner between the dealer and the next dealer */
+  deckExit: boolean;
+  /** the upcard has been turned face down (nobody ordered it up) */
+  upDown: boolean;
+  /** the dealer's discard travelling from the dealer's hand onto the deck (seat, card; card -1 when you may not see it) */
+  discardFly: { seat: number; card: number } | null;
 }
 
 export interface TableCallbacks {
@@ -262,12 +270,27 @@ export class Table {
     }
 
     // ---- centre: kitty / upcard
-    const showUp = v.phase === 'bid1' || v.phase === 'bid2';
-    if (showUp && !ui.hideUpcard) {
-      items.push({ key: 'kitty', card: null, down: true, x: m.cx - m.cw * 0.05, y: m.cy + 2, rot: -4, scale: 0.92, z: 40 });
-      items.push({ key: `c${v.upcard}`, card: v.upcard, down: v.phase === 'bid2', x: m.cx, y: m.cy, rot: v.phase === 'bid2' ? 6 : 0, scale: 1, z: 41 });
-    } else if (v.phase === 'discard' && v.viewer !== v.dealer && !ui.hideUpcard) {
-      // the picked-up card is in the dealer's hand now; nothing to show in the centre
+    // The deck stays put through the bidding and the dealer's pick-up; the dealer's discard then goes onto it, and
+    // the whole deck slides off towards the corner between the dealer and the next dealer.
+    if ((v.phase === 'bid1' || v.phase === 'discard' || ui.deckHold) && !ui.hideUpcard) {
+      let dx = m.cx, dy = m.cy, drot = 0;
+      if (ui.deckExit) {
+        const a = this.relOf(v.dealer, v), b = (a + 1) % 4;
+        const pair = (r1: number, r2: number) => (a === r1 && b === r2) || (a === r2 && b === r1);
+        const left = pair(0, 1) || pair(1, 2);          // bottom-left / top-left corners
+        const top = pair(1, 2) || pair(2, 3);           // top-left / top-right corners
+        dx = left ? -m.cw * 1.5 : this.W + m.cw * 1.5;
+        dy = top ? -m.ch * 1.5 : this.H + m.ch * 1.5;
+        drot = left === top ? 40 : -40;
+      }
+      const slide = ui.deckExit ? { toss: true } : {};
+      items.push({ key: 'kitty', card: null, down: true, x: dx - m.cw * 0.05, y: dy + 2, rot: drot - 4, scale: 0.92, z: 40, ...slide });
+      if (v.phase === 'bid1' && !ui.deckHold) items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: dx, y: dy, rot: 0, scale: 1, z: 41 });
+      else if (v.phase !== 'discard' && (v.turnedDown !== null || v.sitOut === v.dealer)) items.push({ key: `c${v.upcard}`, card: v.upcard, down: ui.upDown, x: dx, y: dy, rot: drot + (ui.upDown ? 6 : 0), scale: 1, z: 41, ...slide });
+      if (ui.discardFly) {
+        const f = ui.discardFly;
+        items.push({ key: f.card >= 0 ? `c${f.card}` : `b${f.seat}.5`, card: f.card >= 0 ? f.card : null, down: true, x: dx + m.cw * 0.04, y: dy - 2, rot: drot + 5, scale: 0.92, z: 42, toss: true });
+      }
     }
 
     // ---- the trick

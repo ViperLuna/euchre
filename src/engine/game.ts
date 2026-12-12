@@ -218,6 +218,7 @@ export function applyAction(state: GameState, a: Action): Result {
         if (s.phase === 'bid1') {
           s.phase = 'bid2';
           s.turnedDown = suitOf(s.upcard);
+          events.push({ type: 'turnDown', card: s.upcard });
           s.passed = 0;
           s.turn = nextSeat(s.dealer);
         } else {

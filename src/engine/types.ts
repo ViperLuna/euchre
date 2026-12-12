@@ -109,6 +109,8 @@ export type GameEvent =
   | { type: 'pickup'; seat: Seat; card: number }
   | { type: 'discard'; seat: Seat; card: number }
   | { type: 'redeal' }
+  /** nobody ordered it up: the upcard is turned face down (round 2 begins) */
+  | { type: 'turnDown'; card: number }
   /** hands shown for a redeal (Farmer's hand / Ace, no face): public by the rules of the house */
   | { type: 'mulligan'; hands: { seat: Seat; cards: number[]; reason: 'farmer' | 'aceNoFace' }[] }
   /** Partner's Best: `card` is private to the two partners (-1 for everyone else) */

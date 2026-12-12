@@ -33,6 +33,8 @@ export interface UiState {
   upDown: boolean;
   /** the dealer is about to pick the upcard up: it is still lying on the deck and not yet in their hand */
   upHeld: boolean;
+  /** phones: the picked-up card has reached the dealer's side and can disappear */
+  upGone: boolean;
   /** the dealer's discard travelling from the dealer's hand onto the deck (seat, card; card -1 when you may not see it) */
   discardFly: { seat: number; card: number } | null;
 }
@@ -158,6 +160,45 @@ export class Table {
     this.els.delete(oldKey);
     this.els.set(newKey, el);
   }
+
+  /** Redeal, step 1: every card on the table is pulled into a pile in the middle (face-up ones flip over on the way). */
+  gatherToCenter(v: PublicState): void {
+    if (!this.last) return;
+    const m = this.metrics(v, this.last.ui);
+    let n = 0;
+    for (const [key, el] of this.els) {
+      if (key === 'kitty') continue;
+      n++;
+      el.classList.add('down'); el.classList.remove('dim', 'glow', 'dragging');
+      el.style.pointerEvents = 'none';
+      el.style.zIndex = String(200 + n);
+      el.style.opacity = '1';
+      el.style.transform = `translate(${m.cx + this.pileJ(n, 6) - m.cw / 2}px, ${m.cy + this.pileJ(n + 50, 6) - m.ch / 2}px) rotate(${this.pileJ(n + 99, 8)}deg) scale(.92)`;
+    }
+    const k = this.els.get('kitty');
+    if (k) { k.style.zIndex = '150'; k.style.transform = `translate(${m.cx - m.cw / 2}px, ${m.cy - m.ch / 2}px) rotate(0deg) scale(.92)`; }
+  }
+  /** Redeal, step 2: the pile moves to the dealer. */
+  gatherToDealer(v: PublicState): void {
+    if (!this.last) return;
+    const m = this.metrics(v, this.last.ui);
+    const a = this.seatAnchor(this.relOf(v.dealer, v), m);
+    let n = 0;
+    for (const el of this.els.values()) {
+      n++;
+      el.style.transform = `translate(${a.x + this.pileJ(n, 6) - m.cw / 2}px, ${a.y + this.pileJ(n + 50, 6) - m.ch / 2}px) rotate(${this.pileJ(n + 99, 8)}deg) scale(.92)`;
+    }
+  }
+  /** Redeal, step 3: the pile becomes the deck waiting at the dealer (the next render deals from it). */
+  release(): void {
+    let keep = this.els.get('kitty');
+    for (const [key, el] of [...this.els]) {
+      if (!keep) { keep = el; this.els.delete(key); this.els.set('kitty', el); continue; }
+      if (el === keep) continue;
+      this.els.delete(key); el.remove();
+    }
+  }
+  private pileJ(i: number, amp: number): number { return (seeded(i, 7, 3) * 2 - 1) * amp; }
 
   /** Where a seat sits on screen: 0 bottom (you), 1 left, 2 top, 3 right. */
   relOf(seat: number, v: PublicState): number {
@@ -294,7 +335,7 @@ export class Table {
       else if (v.phase !== 'discard' && (v.turnedDown !== null || v.sitOut === v.dealer)) items.push({ key: `c${v.upcard}`, card: v.upcard, down: ui.upDown, x: dx, y: dy, rot: drot + (ui.upDown ? 6 : 0), scale: 1, z: 41, ...slide });
       if (v.phase === 'discard' && !ui.upHeld && viewer !== null && v.dealer !== viewer && m.oppS <= 0) {
         const a = this.seatAnchor(this.relOf(v.dealer, v), m);
-        items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: a.x, y: a.y, rot: 0, scale: 0.5, z: 41, opacity: 0, toss: true });
+        items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: a.x, y: a.y, rot: 0, scale: 0.5, z: 41, opacity: ui.upGone ? 0 : 1, toss: true });
       }
       if (ui.discardFly) {
         const f = ui.discardFly;

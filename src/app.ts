@@ -64,7 +64,7 @@ export class App {
   constructor() {
     this.ui = {
       sort: prefs.sort, customOrder: prefs.customOrder, selected: null, drag: null, shownTrick: [], shownTrickNo: 0, sweepTo: null,
-      names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false, reveal: null, spawnFrom: null, deckHold: false, deckExit: false, upDown: false, discardFly: null,
+      names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false, reveal: null, spawnFrom: null, deckHold: false, deckExit: false, upDown: false, upHeld: false, discardFly: null,
     };
     const stage = $('stage');
     stage.appendChild($('controls'));
@@ -113,7 +113,7 @@ export class App {
     this.ui.shownTrick = state.trick.slice();
     this.ui.shownTrickNo = state.trickNo;
     this.ui.sweepTo = null; this.ui.selected = null; this.ui.hideUpcard = false;
-    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.discardFly = null;
+    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.upHeld = false; this.ui.discardFly = null;
     this.alone = false;
     this.view = this.viewOf(state);
     this.shownScores = [state.scores[0], state.scores[1]];
@@ -223,11 +223,10 @@ export class App {
     this.ui.selected = null;
     // the deck stays on the table until the dealer is done (discard) or trump is settled; then it slides away
     this.ui.deckHold = events.some((e) => e.type === 'discard' || e.type === 'turnDown' || (e.type === 'orderUp' && !events.some((x) => x.type === 'pickup')));
-    this.ui.deckExit = false; this.ui.upDown = false; this.ui.discardFly = null;
+    this.ui.deckExit = false; this.ui.upDown = false; this.ui.upHeld = events.some((e) => e.type === 'pickup'); this.ui.discardFly = null;
     // opponents' face-down cards turn into the real card they play, and the upcard moves to the dealer's hand
     for (const ev of events) {
       if (ev.type === 'play' && ev.seat !== view.viewer && !view.allHands) this.table.rekey(`b${ev.seat}.${view.handCounts[ev.seat]}`, `c${ev.card}`);
-      if (ev.type === 'pickup' && ev.seat !== view.viewer) this.table.rekey(`c${ev.card}`, `b${ev.seat}.5`);
     }
     for (let evIdx = 0; evIdx < events.length; evIdx++) {
       const ev = events[evIdx];
@@ -256,7 +255,11 @@ export class App {
           this.ui.spawnFrom = view.viewer === ev.to ? ev.seat : view.viewer === ev.seat ? ev.to : null;
           sfx('down'); this.render(); await this.delay(850); this.ui.spawnFrom = null; break;
         case 'pass': passSound(); this.render(); await this.delay(800); break;
-        case 'pickup': sfx('lift'); this.render(); await this.delay(650); break;
+        case 'pickup':
+          // the upcard leaves the deck for the dealer's hand (an opponent's face-down card turns into it, so it flies there)
+          this.ui.upHeld = false;
+          if (ev.seat !== view.viewer && this.ui.oppCards) this.table.rekey(`c${ev.card}`, `b${ev.seat}.5`);
+          sfx('lift'); this.render(); await this.delay(750); break;
         case 'discard':
           this.ui.discardFly = { seat: ev.seat, card: ev.card };
           sfx('down'); this.render(); await this.delay(650);
@@ -286,7 +289,7 @@ export class App {
   private async deckAway(): Promise<void> {
     this.ui.deckExit = true; sfx('lift'); this.render();
     await this.delay(900);
-    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.discardFly = null;
+    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.upHeld = false; this.ui.discardFly = null;
     this.render();
   }
 
@@ -599,7 +602,7 @@ export class App {
     this.ui.shownTrick = this.game ? this.game.trick.slice() : [];
     this.ui.shownTrickNo = this.game ? this.game.trickNo : 0;
     this.ui.sweepTo = null; this.ui.selected = null; this.ui.hideUpcard = false; this.alone = false;
-    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.discardFly = null;
+    this.ui.deckHold = false; this.ui.deckExit = false; this.ui.upDown = false; this.ui.upHeld = false; this.ui.discardFly = null;
   }
 
   /** Open a room. With `restore`, reopen a game that was in progress (same code if the broker lets us). */

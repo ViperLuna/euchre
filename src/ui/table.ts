@@ -31,6 +31,8 @@ export interface UiState {
   deckExit: boolean;
   /** the upcard has been turned face down (nobody ordered it up) */
   upDown: boolean;
+  /** the dealer is about to pick the upcard up: it is still lying on the deck and not yet in their hand */
+  upHeld: boolean;
   /** the dealer's discard travelling from the dealer's hand onto the deck (seat, card; card -1 when you may not see it) */
   discardFly: { seat: number; card: number } | null;
 }
@@ -202,6 +204,7 @@ export class Table {
     let mine = viewer !== null ? v.myHand : [];
     const reveal = v.allHands;
     if (viewer === null && reveal) mine = reveal[3];
+    if (ui.upHeld && v.dealer === (viewer ?? 3)) mine = mine.filter((c) => c !== v.upcard);
     // a drag whose card is no longer in hand is stale (the release event was lost): drop it instead of hiding the hand
     if (ui.drag && !mine.includes(ui.drag.id)) { ui.drag = null; this.cand = null; }
     let baseOrder: number[];
@@ -250,9 +253,11 @@ export class Table {
     for (let seat = 0; seat < 4; seat++) {
       if (seat === viewer || (viewer === null && seat === 3 && reveal)) continue;
       const rel = this.relOf(seat, v);
-      const count = v.sitOut === seat ? 0 : v.handCounts[seat];
+      const hold = ui.upHeld && seat === v.dealer;
+      const count = (v.sitOut === seat ? 0 : v.handCounts[seat]) - (hold ? 1 : 0);
       if (!reveal && ui.reveal?.[seat]) continue; // that hand is turned up in the middle of the table instead
-      const faces = reveal ? sortHand(reveal[seat], 'suit', trump, []) : null;
+      let faces = reveal ? sortHand(reveal[seat], 'suit', trump, []) : null;
+      if (faces && hold) faces = faces.filter((c) => c !== v.upcard);
       if (m.oppS <= 0) continue;
       const s = m.oppS;
       const stepO = Math.min(m.cw * s * 0.5, ((rel === 2 || rel === 0 ? this.W * 0.55 : this.H * 0.3)) / Math.max(count, 1));
@@ -285,8 +290,12 @@ export class Table {
       }
       const slide = ui.deckExit ? { toss: true } : {};
       items.push({ key: 'kitty', card: null, down: true, x: dx - m.cw * 0.05, y: dy + 2, rot: drot - 4, scale: 0.92, z: 40, ...slide });
-      if (v.phase === 'bid1' && !ui.deckHold) items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: dx, y: dy, rot: 0, scale: 1, z: 41 });
+      if ((v.phase === 'bid1' && !ui.deckHold) || (v.phase === 'discard' && ui.upHeld)) items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: dx, y: dy, rot: 0, scale: 1, z: 41 });
       else if (v.phase !== 'discard' && (v.turnedDown !== null || v.sitOut === v.dealer)) items.push({ key: `c${v.upcard}`, card: v.upcard, down: ui.upDown, x: dx, y: dy, rot: drot + (ui.upDown ? 6 : 0), scale: 1, z: 41, ...slide });
+      if (v.phase === 'discard' && !ui.upHeld && viewer !== null && v.dealer !== viewer && m.oppS <= 0) {
+        const a = this.seatAnchor(this.relOf(v.dealer, v), m);
+        items.push({ key: `c${v.upcard}`, card: v.upcard, down: false, x: a.x, y: a.y, rot: 0, scale: 0.5, z: 41, opacity: 0, toss: true });
+      }
       if (ui.discardFly) {
         const f = ui.discardFly;
         items.push({ key: f.card >= 0 ? `c${f.card}` : `b${f.seat}.5`, card: f.card >= 0 ? f.card : null, down: true, x: dx + m.cw * 0.04, y: dy - 2, rot: drot + 5, scale: 0.92, z: 42, toss: true });

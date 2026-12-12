@@ -258,7 +258,7 @@ export class App {
         case 'pickup':
           // the upcard leaves the deck for the dealer's hand (an opponent's face-down card turns into it, so it flies there)
           this.ui.upHeld = false;
-          if (ev.seat !== view.viewer && this.ui.oppCards) this.table.rekey(`c${ev.card}`, `b${ev.seat}.5`);
+          if (ev.seat !== view.viewer && this.ui.oppCards && !view.allHands) this.table.rekey(`c${ev.card}`, `b${ev.seat}.5`);
           sfx('lift'); this.render(); await this.delay(800);
           this.ui.upGone = true; this.render(); await this.delay(150); break;
         case 'discard':

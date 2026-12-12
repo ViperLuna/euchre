@@ -205,6 +205,9 @@ export class Table {
     const step = n > 1 ? Math.min(m.cw * 0.64, (this.W - m.cw - 24) / (n - 1)) : 0;
     const x0 = this.W / 2 - (step * (n - 1)) / 2;
     this.hg = { step, x0, y: m.handCY, top: m.handTop, n };
+    // a hand whose owner isn't on turn is greyed out (while an animation plays nobody is "on turn" yet, so they stay grey rather than flashing bright)
+    const live = v.phase !== 'handOver' && v.phase !== 'gameOver';
+    const offTurn = (seat: number) => live && ui.turnSeat !== seat;
     const myTurnPlay = viewer !== null && v.phase === 'play' && v.turn === viewer && ui.interactive;
     baseOrder.forEach((card, i) => {
       const mid = (n - 1) / 2;
@@ -214,7 +217,7 @@ export class Table {
         key: `c${card}`, card, down: false,
         x: x0 + i * step, y: m.handCY + Math.abs(i - mid) ** 2 * 1.2 - (lifted ? m.ch * 0.26 : 0), rot: (i - mid) * 2.4,
         scale: 1, z: 100 + i, mine: viewer !== null,
-        dim: myTurnPlay && !v.legal.includes(card),
+        dim: offTurn(viewer ?? 3) || (myTurnPlay && !v.legal.includes(card)),
         glow: lifted,
         ...(viewer === null ? { seat: 3 } : {}),
         ...(ui.spawnFrom !== null && ui.spawnFrom !== viewer ? { fromRel: this.relOf(ui.spawnFrom as Seat, v) } : {}),
@@ -254,7 +257,7 @@ export class Table {
         else if (rel === 1) { x = 8 + (m.ch * s) / 2; y = m.cy + off; rot = 90; }
         else { x = this.W - 8 - (m.ch * s) / 2; y = m.cy + off; rot = -90; }
         const card = faces ? faces[i] : null;
-        items.push({ key: card !== null ? `c${card}` : `b${seat}.${i}`, card, down: card === null, x, y, rot, scale: s, z: 10 + i, seat });
+        items.push({ key: card !== null ? `c${card}` : `b${seat}.${i}`, card, down: card === null, x, y, rot, scale: s, z: 10 + i, seat, dim: card !== null && offTurn(seat) });
       }
     }
 

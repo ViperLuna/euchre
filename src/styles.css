@@ -50,6 +50,7 @@ body { position: fixed; inset: 0; }
 .card .corner.tl { left: 6%; top: 4%; } .card .corner.br { right: 6%; bottom: 4%; transform: rotate(180deg); }
 .card .corner small { display: block; font-size: .9em; }
 .card .pip { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cw) * .62); opacity: .92; }
+.card .face { transition: filter .3s; }
 .card.dim .face { filter: brightness(.62) saturate(.7); }
 .card.glow .face { box-shadow: 0 0 0 3px var(--gold), 0 4px 14px rgba(0,0,0,.6); }
 .card.mine { cursor: pointer; }

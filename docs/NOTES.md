@@ -57,3 +57,4 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Tested with a faked `visualViewport` (real keyboards cannot be tested in the sandbox): ask Viper to try it on a real phone.
 - Chat bubbles: a speech bubble hangs off the speaker's name tag (lasts 2.8 s + 70 ms per character, max 9 s; tap to dismiss). Spectators have no seat, so they only get a toast.
 - Turn glow: a gold glow along the screen edge on the side of whoever's turn it is (cards sit on top of it). On a turn change the old glow shrinks back into its edge and fades (0.5 s) while the new one grows out of its edge (0.65 s), at the same time; gentle pulse; reduced-motion = no pulse, instant.
+- Off-turn dimming: any visible hand (yours, or revealed hands when spectating with hands shown) is greyed while it isn't that seat's turn, and stays grey during animations (no bright flashes); on your turn only the cards you can't legally play stay grey.

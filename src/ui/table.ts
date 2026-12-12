@@ -95,6 +95,8 @@ export class Table {
   private sortbar: HTMLElement;
   /** where each seat's name tag sits (stage pixels) and which side of the screen it is on; chat bubbles hang off it */
   private tagPos: Array<{ x: number; y: number; rel: number } | null> = [null, null, null, null];
+  /** a soft glow along each screen edge; the one on the side of whoever's turn it is lights up (index = screen side) */
+  private glows: HTMLElement[] = [];
   private bubbles: Array<{ el: HTMLElement; timer: number } | null> = [null, null, null, null];
   W = 0; H = 0; cw = 64; ch = 90;
   get handTop(): number { return this.hg.top; }
@@ -107,6 +109,12 @@ export class Table {
   constructor(stage: HTMLElement, cbs: TableCallbacks) {
     this.stage = stage;
     this.cbs = cbs;
+    for (let i = 0; i < 4; i++) {
+      const g = document.createElement('div');
+      g.className = `glow g${i}`;
+      stage.appendChild(g);
+      this.glows.push(g);
+    }
     for (let i = 0; i < 4; i++) {
       const t = document.createElement('div');
       t.className = 'tag';
@@ -349,6 +357,8 @@ export class Table {
   }
 
   private layoutTags(v: PublicState, ui: UiState, m: ReturnType<Table["metrics"]>): void {
+    const turnRel = ui.turnSeat === null ? -1 : this.relOf(ui.turnSeat, v);
+    this.glows.forEach((g, i) => g.classList.toggle('on', i === turnRel));
     for (let seat = 0; seat < 4; seat++) {
       const rel = this.relOf(seat, v);
       const t = this.tags[seat];

@@ -93,6 +93,9 @@ export class Table {
   private els = new Map<string, HTMLElement>();
   private tags: HTMLElement[] = [];
   private sortbar: HTMLElement;
+  /** where each seat's name tag sits (stage pixels) and which side of the screen it is on; chat bubbles hang off it */
+  private tagPos: Array<{ x: number; y: number; rel: number } | null> = [null, null, null, null];
+  private bubbles: Array<{ el: HTMLElement; timer: number } | null> = [null, null, null, null];
   W = 0; H = 0; cw = 64; ch = 90;
   get handTop(): number { return this.hg.top; }
   private last: { v: PublicState; ui: UiState } | null = null;
@@ -370,7 +373,44 @@ export class Table {
       }
       t.style.left = `${x}px`;
       t.style.top = `${y}px`;
+      this.tagPos[seat] = { x, y, rel };
     }
+    for (let seat = 0; seat < 4; seat++) this.placeBubble(seat);
+  }
+
+  /** a speech bubble next to a player's name tag; it stays about as long as it takes to read */
+  bubble(seat: number, text: string): void {
+    if (seat < 0 || seat > 3) return;
+    this.clearBubble(seat);
+    const el = document.createElement('div');
+    el.className = 'bub';
+    el.textContent = text;
+    this.stage.appendChild(el);
+    const ms = Math.min(9000, 2800 + text.length * 70);
+    const fade = () => { el.classList.add('out'); window.setTimeout(() => { if (this.bubbles[seat]?.el === el) this.bubbles[seat] = null; el.remove(); }, 300); };
+    const timer = window.setTimeout(fade, ms);
+    // tap it to send it away early
+    el.onclick = (e) => { e.stopPropagation(); clearTimeout(timer); fade(); };
+    this.bubbles[seat] = { el, timer };
+    this.placeBubble(seat);
+  }
+  clearBubbles(): void { for (let i = 0; i < 4; i++) this.clearBubble(i); }
+  private clearBubble(seat: number): void {
+    const b = this.bubbles[seat];
+    if (b) { clearTimeout(b.timer); b.el.remove(); this.bubbles[seat] = null; }
+  }
+  private placeBubble(seat: number): void {
+    const b = this.bubbles[seat], pos = this.tagPos[seat];
+    if (!b || !pos) return;
+    const el = b.el, above = pos.rel === 0;
+    el.className = `bub ${above ? 'down' : 'up'}${el.classList.contains('out') ? ' out' : ''}`;
+    el.style.maxWidth = `${Math.min(this.W - 16, 240)}px`;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.min(Math.max(pos.x - w / 2, 8), this.W - w - 8);
+    el.style.left = `${left}px`;
+    el.style.top = `${above ? pos.y - 24 - h : pos.y + 26}px`;
+    // the little tail points at the tag even when the bubble was pushed sideways to stay on screen
+    el.style.setProperty('--tail', `${Math.min(Math.max(pos.x - left, 14), w - 14)}px`);
   }
 
   private layoutSortbar(v: PublicState, ui: UiState, m: ReturnType<Table['metrics']>): void {

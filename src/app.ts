@@ -423,11 +423,13 @@ export class App {
       const name = this.net.name;
       this.host.say(name, HOST_SEAT, text);
       this.chat.add({ name, seat: HOST_SEAT, text, mine: true });
+      this.table.bubble(HOST_SEAT, text);
     } else if (this.role === 'guest') this.guest?.sendChat(text); // the host echoes it back to everyone, us included
   }
   private onChatLine(name: string, seat: number, text: string, mine = false): void {
     this.chat.add({ name, seat, text, mine });
-    if (!this.chat.open && !mine) this.toast(`${name}: ${text.length > 60 ? text.slice(0, 60) + '…' : text}`);
+    this.table.bubble(seat, text);
+    if (!this.chat.open && !mine && seat < 0) this.toast(`${name}: ${text.length > 60 ? text.slice(0, 60) + '…' : text}`);
   }
 
   private toast(msg: string): void {
@@ -736,7 +738,7 @@ export class App {
     if (this.guest) { this.guest.leave(); this.guest = null; }
     if (clear) clearJoin();
     this.role = 'local'; this.lobby = null; this.lobbyOpen = false; this.reconnecting = false;
-    this.chat.reset();
+    this.chat.reset(); this.table.clearBubbles();
     $('stage').querySelector('.requests')?.remove();
   }
   private leaveOnlineHostSide(): void {

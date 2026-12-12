@@ -55,3 +55,4 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
   3. When the keyboard goes away (input blur, close, viewport resize, orientation change) the transform is cleared and the scroll is reset to 0,0 several times over ~1 s (iOS reports the final size late).
   4. Input font-size is 16px so iOS doesn't zoom in on focus.
 - Tested with a faked `visualViewport` (real keyboards cannot be tested in the sandbox): ask Viper to try it on a real phone.
+- Chat bubbles: a speech bubble hangs off the speaker's name tag (lasts 2.8 s + 70 ms per character, max 9 s; tap to dismiss). Spectators have no seat, so they only get a toast.

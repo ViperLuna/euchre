@@ -16,7 +16,7 @@
 1. [built, needs a real two-device test] Online multiplayer: PeerJS + Metered TURN, host = Player 4 / Team 2, room codes, lobby, bots fill seats, disconnect/rejoin, host resume, separate save slots + export/import files.
 2. [built, same test] Spectators (cap 3), seat requests with host approval or auto-seat option; watch-bots mode (done locally).
 3. [done, awaiting Viper test] Score keeper as cards (5/7/10/11) + barn card; Settings → Score display.
-4. Chat (mobile keyboard bug in Brummy: keep the chat button anchored to the visual viewport, reset scroll on blur).
+4. ~~Chat~~ done (see docs/NOTES.md, "Chat").
 5. House rules: farmer's hand, no-ace redeal, defend alone.
 6. Last-trick peek, narration clips (see docs/NARRATION.md), PWA icons/manifest.
 

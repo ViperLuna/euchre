@@ -6,24 +6,25 @@ const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 let n = 0;
 const code = () => `T${Date.now() % 100000}${n++}`;
 
-interface Rig { host: HostSession; actions: Array<[number, unknown]>; syncs: string[]; requests: string[]; disc: string[] }
+interface Rig { chat: string[]; host: HostSession; actions: Array<[number, unknown]>; syncs: string[]; requests: string[]; disc: string[] }
 const open: Array<{ close(): void }> = [];
 afterEach(() => { while (open.length) open.pop()!.close(); });
 
 async function rig(): Promise<Rig> {
-  const r: Rig = { host: null as unknown as HostSession, actions: [], syncs: [], requests: [], disc: [] };
+  const r: Rig = { chat: [], host: null as unknown as HostSession, actions: [], syncs: [], requests: [], disc: [] };
   const hooks: HostHooks = {
     onLobby() {}, onAction: (s, a) => r.actions.push([s, a]), onSync: (m) => r.syncs.push(m.name), onDisconnect: (m, left) => r.disc.push(`${m.name}${left ? ':left' : ''}`),
     onSeatRequest: (m) => r.requests.push(m.name),
+    onChat: (n, seat, t) => r.chat.push(`${n}|${seat}|${t}`),
   };
   r.host = new HostSession(await hostEndpoint('local', code()), 'Viper', hooks);
   open.push(r.host);
   return r;
 }
-interface G { s: GuestSession; lobby: LobbyInfo | null; steps: Step[]; errors: string[]; closed: string[] }
+interface G { s: GuestSession; lobby: LobbyInfo | null; steps: Step[]; errors: string[]; closed: string[]; chat: string[] }
 async function join(r: Rig, name: string, token: string, spectate = false): Promise<G> {
-  const g: G = { s: null as unknown as GuestSession, lobby: null, steps: [], errors: [], closed: [] };
-  const hooks: GuestHooks = { onLobby: (l) => { g.lobby = l; }, onStep: (s) => g.steps.push(s), onError: (m) => g.errors.push(m), onClosed: (why) => g.closed.push(why) };
+  const g: G = { s: null as unknown as GuestSession, lobby: null, steps: [], errors: [], closed: [], chat: [] };
+  const hooks: GuestHooks = { onLobby: (l) => { g.lobby = l; }, onStep: (s) => g.steps.push(s), onError: (m) => g.errors.push(m), onClosed: (why) => g.closed.push(why), onChat: (n, seat, t, mine) => g.chat.push(`${n}|${seat}|${t}${mine ? '|mine' : ''}`) };
   g.s = await GuestSession.connect('local', r.host.code, name, token, spectate, hooks);
   open.push({ close: () => g.s.leave() });
   await wait();
@@ -144,5 +145,24 @@ describe('after the start', () => {
     const late = await join(r, 'Zed', 'zz');
     expect(late.lobby!.you.role).toBe('spectator');
     expect(r.syncs).toContain('Zed');
+  });
+});
+
+describe('chat', () => {
+  it('reaches everybody, marks your own line, shows spectators as seat -1, and is cleaned and rate limited', async () => {
+    const r = await rig();
+    const a = await join(r, 'Ann', 'ta'); const w = await join(r, 'Wat', 'tw', true);
+    a.s.sendChat('  hello   there '); await wait();
+    expect(r.chat).toEqual(['Ann|1|hello there']);
+    expect(a.chat).toEqual(['Ann|1|hello there|mine']);
+    expect(w.chat).toEqual(['Ann|1|hello there']);
+    w.s.sendChat('x'.repeat(500)); await wait();
+    expect(r.chat[1]).toBe(`Wat|-1|${'x'.repeat(200)}`);
+    await wait(450); a.s.sendChat('one'); a.s.sendChat('two'); await wait(100);
+    expect(r.chat.filter((c) => c.startsWith('Ann')).length).toBe(2); // 'two' came too fast
+    r.host.say('Viper', 3, 'hi all'); await wait();
+    expect(a.chat.at(-1)).toBe('Viper|3|hi all');
+    a.s.sendChat('   '); await wait();
+    expect(r.chat.length).toBe(3); // hello, Wat, one: the blank line was dropped
   });
 });

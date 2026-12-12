@@ -11,6 +11,8 @@ import { clearLocal, clearOnline, clearJoin, loadLocal, loadOnline, loadJoin, lo
 import { GuestSession, HostSession, HOST_SEAT, type LobbyInfo, type Member, type Step as NetStep } from './net/session';
 import { hostEndpoint, normalizeCode } from './net/transport';
 import { Table, type SortMode, type UiState } from './ui/table';
+import { Chat } from './ui/chat';
+import { watchViewport } from './ui/viewport';
 
 interface Step { view: PublicState; events: GameEvent[]; snap?: boolean }
 
@@ -50,6 +52,7 @@ export class App {
   private paused = false;
   private showHands = true;
   private toastTimer = 0;
+  private chat: Chat;
   // ---- online
   role: 'local' | 'host' | 'guest' = 'local';
   private host: HostSession | null = null;
@@ -70,6 +73,12 @@ export class App {
       onDropPlay: (c) => this.tryPlay(c),
       onReorder: (order) => { this.ui.customOrder = order; this.ui.sort = 'mine'; prefs.customOrder = order; prefs.sort = 'mine'; savePrefs(); this.refresh(); },
       onSort: (m) => this.setSort(m),
+    });
+    const vp = watchViewport($('app'));
+    this.chat = new Chat({
+      onSend: (t) => this.sendChat(t),
+      onChange: () => { if (this.view) this.renderHud(); },
+      resetScroll: () => vp.resetScroll(),
     });
     window.addEventListener('resize', () => this.refresh());
     window.visualViewport?.addEventListener('resize', () => this.refresh());
@@ -409,6 +418,18 @@ export class App {
 
   private caption(t: string): void { $('caption').textContent = t; }
 
+  private sendChat(text: string): void {
+    if (this.role === 'host' && this.host) {
+      const name = this.net.name;
+      this.host.say(name, HOST_SEAT, text);
+      this.chat.add({ name, seat: HOST_SEAT, text, mine: true });
+    } else if (this.role === 'guest') this.guest?.sendChat(text); // the host echoes it back to everyone, us included
+  }
+  private onChatLine(name: string, seat: number, text: string, mine = false): void {
+    this.chat.add({ name, seat, text, mine });
+    if (!this.chat.open && !mine) this.toast(`${name}: ${text.length > 60 ? text.slice(0, 60) + '…' : text}`);
+  }
+
   private toast(msg: string): void {
     const t = $('toast');
     t.textContent = msg;
@@ -436,7 +457,9 @@ export class App {
       mid = `<b class="${red ? 'red' : ''}">${SUIT_SYMBOL[v.trump]} ${SUIT_WORD[v.trump]}</b> · Player ${v.maker! + 1}${v.alone ? ' alone' : ''}<br>Tricks ${v.tricksWon[0]} – ${v.tricksWon[1]}`;
     } else if (v.phase === 'handOver') mid = '<b>Hand over</b>';
     else if (v.phase === 'gameOver') mid = `<b>Team ${v.winner! + 1} wins</b>`;
-    $('hud').innerHTML = `${score(0)}<div class="hud-mid">${mid}</div>${score(1)}${v.lastTrick ? '<button class="iconbtn" id="peek-btn" aria-label="Last trick" title="Last trick">↶</button>' : ''}<button class="iconbtn" id="menu-btn" aria-label="Menu">☰</button>`;
+    $('hud').innerHTML = `${score(0)}<div class="hud-mid">${mid}</div>${score(1)}${this.online ? `<button class="iconbtn chatbtn" id="chat-btn" aria-label="Chat">💬${this.chat.unread ? `<i class="badge">${Math.min(this.chat.unread, 9)}</i>` : ''}</button>` : ''}${v.lastTrick ? '<button class="iconbtn" id="peek-btn" aria-label="Last trick" title="Last trick">↶</button>' : ''}<button class="iconbtn" id="menu-btn" aria-label="Menu">☰</button>`;
+    const chatBtn = document.getElementById('chat-btn');
+    if (chatBtn) chatBtn.onclick = () => this.chat.toggle();
     const peek = document.getElementById('peek-btn');
     if (peek) peek.onclick = () => this.openLastTrick();
     $('menu-btn').onclick = () => { unlockAudio(); this.openGameMenu(); };
@@ -576,6 +599,7 @@ export class App {
         this.scheduleBot();
       },
       onSeatRequest: (m) => { this.toast(`${m.name} wants a seat`); this.renderRequests(); },
+      onChat: (name, seat, text) => this.onChatLine(name, seat, text),
     });
     this.host.autoSeat = opts.autoSeat;
     if (opts.restore) {
@@ -639,6 +663,7 @@ export class App {
       },
       onStep: (st: NetStep, snap: boolean) => this.onNetStep(st, snap),
       onError: (msg: string) => this.toast(msg),
+      onChat: (name: string, seat: number, text: string, mine?: boolean) => this.onChatLine(name, seat, text, mine),
       onClosed: (reason: string, lost: boolean) => this.onHostGone(reason, lost),
     };
     try {
@@ -689,6 +714,7 @@ export class App {
             onLobby: (l: LobbyInfo) => { this.lobby = l; this.cfg = { ...this.cfg, human: l.you.role === 'player' ? (l.you.seat as Seat) : null }; this.applyNames(); this.refresh(); },
             onStep: (st: NetStep, snap: boolean) => this.onNetStep(st, snap),
             onError: (msg: string) => this.toast(msg),
+            onChat: (name: string, seat: number, text: string, mine?: boolean) => this.onChatLine(name, seat, text, mine),
             onClosed: (r: string, l: boolean) => this.onHostGone(r, l),
           };
           this.guest = await GuestSession.connect(this.netKind(), this.net.code, this.net.name, this.net.token, this.net.spectate, hooks);
@@ -710,6 +736,7 @@ export class App {
     if (this.guest) { this.guest.leave(); this.guest = null; }
     if (clear) clearJoin();
     this.role = 'local'; this.lobby = null; this.lobbyOpen = false; this.reconnecting = false;
+    this.chat.reset();
     $('stage').querySelector('.requests')?.remove();
   }
   private leaveOnlineHostSide(): void {

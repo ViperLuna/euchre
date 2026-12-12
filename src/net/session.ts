@@ -28,6 +28,7 @@ export type ToHost =
   | { t: 'join'; name: string; token: string; spectate?: boolean }
   | { t: 'sit'; seat: number }
   | { t: 'wantSeat'; want: boolean }
+  | { t: 'chat'; text: string }
   | { t: 'action'; action: Action }
   | { t: 'ping' }
   | { t: 'leave' };
@@ -38,8 +39,10 @@ export type ToGuest =
   | { t: 'step'; step: Step; snap?: boolean }
   | { t: 'error'; msg: string }
   | { t: 'pong' }
+  | { t: 'chat'; name: string; seat: number; text: string; mine?: boolean }
   | { t: 'bye'; reason: string };
 
+export const CHAT_MAX = 200;
 const HOST_TIMEOUT_MS = 10000;
 const GUEST_TIMEOUT_MS = 12000;
 
@@ -65,6 +68,8 @@ export interface HostHooks {
   onDisconnect(m: Member, left: boolean): void;
   /** a spectator asked for a seat and the host has to decide */
   onSeatRequest(m: Member): void;
+  /** someone (not the host) said something; it has already been passed on to everybody else */
+  onChat?(name: string, seat: number, text: string, mine?: boolean): void;
 }
 
 export function cleanName(raw: string, taken: string[]): string {
@@ -196,7 +201,23 @@ export class HostSession {
     else if (m.t === 'action') { if (this.started && g.role === 'player' && g.seat >= 0) this.hooks.onAction(g.seat, m.action); }
     else if (m.t === 'sit') this.onSit(g, Number(m.seat));
     else if (m.t === 'wantSeat') this.onWantSeat(g, !!m.want);
+    else if (m.t === 'chat') this.onChatFrom(g, String(m.text ?? ''));
     else if (m.t === 'leave') this.dropConn(conn, true);
+  }
+
+  private lastChat = new Map<string, number>();
+  private onChatFrom(g: Member, raw: string): void {
+    const text = raw.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+    const t = this.now();
+    if (!text || t - (this.lastChat.get(g.token) ?? 0) < 400) return;
+    this.lastChat.set(g.token, t);
+    const seat = g.role === 'player' ? g.seat : -1;
+    this.say(g.name, seat, text, g);
+    this.hooks.onChat?.(g.name, seat, text);
+  }
+  /** send a chat line to every connected member (the host's own lines, and guests' lines echoed back to all) */
+  say(name: string, seat: number, text: string, sender?: Member): void {
+    for (const m of this.members) m.conn?.send({ t: 'chat', name, seat, text, ...(m === sender ? { mine: true } : {}) } satisfies ToGuest);
   }
 
   private onSit(g: Member, seat: number): void {
@@ -287,6 +308,7 @@ export interface GuestHooks {
   onLobby(l: LobbyInfo): void;
   onStep(s: Step, snap: boolean): void;
   onError(msg: string): void;
+  onChat?(name: string, seat: number, text: string, mine?: boolean): void;
   /** `lost` = the link dropped (the host may come back); otherwise the host ended the game on purpose */
   onClosed(reason: string, lost: boolean): void;
 }
@@ -333,6 +355,7 @@ export class GuestSession {
       case 'lobby': this.hooks.onLobby(m.lobby); break;
       case 'step': this.hooks.onStep(m.step, !!m.snap); break;
       case 'error': this.hooks.onError(m.msg); break;
+      case 'chat': this.hooks.onChat?.(String(m.name ?? ''), Number(m.seat), String(m.text ?? '').slice(0, CHAT_MAX), !!m.mine); break;
       case 'bye': this.finish(m.reason); break;
       default: break;
     }
@@ -346,6 +369,7 @@ export class GuestSession {
     this.hooks.onClosed(reason, lost);
   }
 
+  sendChat(text: string): void { if (!this.closed) this.conn.send({ t: 'chat', text } satisfies ToHost); }
   sendAction(action: Action): void { if (!this.closed) this.conn.send({ t: 'action', action } satisfies ToHost); }
   sendSit(seat: number): void { if (!this.closed) this.conn.send({ t: 'sit', seat } satisfies ToHost); }
   sendWantSeat(want: boolean): void { if (!this.closed) this.conn.send({ t: 'wantSeat', want } satisfies ToHost); }

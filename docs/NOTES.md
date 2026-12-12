@@ -46,3 +46,12 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Test helper: `?profile=x` gives a tab its own saves; `?net=local` uses BroadcastChannel instead of PeerJS (works across tabs of one browser).
 - NOT verified here: real WebRTC through PeerJS + Metered (the sandbox can't reach them). First real test: host on PC, join on phone with mobile data.
 - Not built yet: chat, turn timer, host-chosen seat swapping after the start, "defend alone"/farmer's hand/no-ace redeal.
+
+## Chat (built)
+- Online games only (host, guests, spectators). 200 chars, whitespace collapsed, 1 message per 0.4 s per person (host-enforced). Messages go guest -> host -> everybody (the sender's echo carries `mine`). Not saved; cleared when you leave the room. Seat colors: team 1 blue, team 2 orange, spectators grey.
+- Keyboard bug (Brummy): the browser pans the page when the keyboard opens, and the top bar (with the chat button) stayed off-screen afterwards. Fixes, all in `src/ui/viewport.ts` + `src/ui/chat.ts`:
+  1. The chat box is outside `#app`, `position: fixed`, anchored above the keyboard using `visualViewport` (`--vv-bottom`, `--vv-h`), and has its own close button.
+  2. While the page is panned (`visualViewport.offsetTop > 0`) `#app` is translated down to follow the visible area, so the top bar is always on screen.
+  3. When the keyboard goes away (input blur, close, viewport resize, orientation change) the transform is cleared and the scroll is reset to 0,0 several times over ~1 s (iOS reports the final size late).
+  4. Input font-size is 16px so iOS doesn't zoom in on focus.
+- Tested with a faked `visualViewport` (real keyboards cannot be tested in the sandbox): ask Viper to try it on a real phone.

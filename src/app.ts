@@ -305,9 +305,9 @@ export class App {
       case 'sitOut': return { text: `${nm(ev.seat)} sits out`, clips: [p(ev.seat), 'is_sitting_out'] };
       case 'redeal': return { text: 'Everyone passed. Redeal.', clips: ['everyone_passed'] };
       case 'mulligan': {
-        const names = ev.hands.map((h) => `${nm(h.seat)} has ${h.reason === 'farmer' ? "a Farmer's hand" : 'an ace and no face'}`);
+        const names = ev.hands.map((h) => `${nm(h.seat)} has ${h.reason === 'farmer' ? "a Farmer's hand" : 'called ace, no face'}`);
         const clips: string[] = [];
-        ev.hands.forEach((h, i) => { if (i) clips.push(PAUSE); clips.push(p(h.seat), h.reason === 'farmer' ? 'has_a_farmers_hand' : 'has_ace_no_face'); });
+        ev.hands.forEach((h, i) => { if (i) clips.push(PAUSE); clips.push(p(h.seat), h.reason === 'farmer' ? 'has_a_farmers_hand' : 'has_called_ace_no_face'); });
         return { text: `${names.join('. ')}. Redeal.`, clips };
       }
       case 'swapGive': return { text: `${nm(ev.seat)} passes a card to ${nm(ev.to)}`, clips: [] };

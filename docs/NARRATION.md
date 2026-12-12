@@ -49,11 +49,11 @@ Hand results are one or two sentences: WHAT happened, then the POINTS it earned 
 Sentences play only when every clip in them exists (a clip marked optional in code, like the suit after "has called", is skipped if missing), so missing predicates keep things silent instead of saying a bare "Player 3".
 A lone call is extra sentences: "Player 3 ordered it up." (pause) "Hearts are trump." (pause) "Player 3 is going alone." (`is_going_alone` goes with Player N.)
 
-## Status: 27 of 27 clips are in (narration complete for v1)
+## Status: 29 of 29 clips are in (27 for v1 + the two house-rule clips) (narration complete for v1)
 In: `player_1`..`player_4`, `team_1`, `team_2`, `is_dealing`, `ordered_it_up`, `has_called`, `is_going_alone`, `everyone_passed`, `must_call_trump`, `has_passed`, `is_sitting_out`, `trump_has_been_broken`,
 `spades_are_trump` `hearts_are_trump` `diamonds_are_trump` `clubs_are_trump`, `takes_the_point`, `takes_two_points`, `takes_all_five_tricks`,
 `takes_four_points`, `has_been_euchred`, `is_in_the_barn`, `has_joined_the_barn`, `has_won_the_game`.
 
-Still to record: nothing for v1.
-Optional (new house rules; sentences stay silent until recorded): `has_a_farmers_hand` "Player N has a Farmer's hand", `has_ace_no_face` "Player N has ace, no face".
+Still to record: nothing.
+House-rule clips (recorded, in): `has_a_farmers_hand` "Player N has a Farmer's hand", `has_called_ace_no_face` "Player N has called ace, no face". Played when a hand is turned up for a redeal.
 Later maybe: score numbers, "wins the trick", game-start line. Not needed for v1.

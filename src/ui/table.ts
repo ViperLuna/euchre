@@ -376,7 +376,7 @@ export class Table {
       else if (m.oppS <= 0 && seat !== v.viewer && v.phase !== 'handOver') sub = `${v.handCounts[seat]} card${v.handCounts[seat] === 1 ? '' : 's'}`;
       t.innerHTML = `${parts.join('')}${sub ? `<small>${sub}</small>` : ''}`;
       let x: number, y: number;
-      if (rel === 0 && v.viewer === null) { x = this.W / 2; y = this.H - 10 - (m.oppS > 0 ? m.ch * m.oppS : 0) - 16; }
+      if (rel === 0 && v.viewer === null) { x = this.W / 2; y = m.handTop - 14; } // spectating: the bottom hand is drawn full size, so the tag goes above it
       else if (rel === 0) { x = Math.max(58, this.W * 0.1); y = m.handTop - 6; }
       else if (rel === 2) { x = this.W / 2; y = m.topBottom + 16; }
       else {

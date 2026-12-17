@@ -143,7 +143,15 @@ export class Table {
       this.sortbar.appendChild(b);
     }
     stage.appendChild(this.sortbar);
-    new ResizeObserver(() => { if (this.last) this.render(this.last.v, this.last.ui, true); }).observe(stage);
+    // A real resize (rotating the phone, resizing the window, the browser bar collapsing) re-lays the table out instantly.
+    // A tiny shift (the top bar growing or shrinking by a few pixels as its text changes) must NOT: it used to snap every
+    // card to its destination, so the card that was just played appeared to teleport onto the table.
+    new ResizeObserver(() => {
+      if (!this.last) return;
+      const r = this.stage.getBoundingClientRect();
+      const big = Math.abs(r.width - this.W) >= 4 || Math.abs(r.height - this.H) >= 24;
+      this.render(this.last.v, this.last.ui, big);
+    }).observe(stage);
     stage.addEventListener('pointerdown', (e) => this.down(e));
     const abort = () => this.abortDrag();
     window.addEventListener('blur', abort);

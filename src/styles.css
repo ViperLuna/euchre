@@ -156,3 +156,8 @@ body { position: fixed; inset: 0; }
 .glow.g3 { top: 0; bottom: 0; right: 0; width: min(45%, 340px); background: radial-gradient(ellipse 100% 62% at 100% 50%, rgba(255,214,102,.62), rgba(255,214,102,.22) 45%, transparent 72%); }
 @keyframes glow-pulse { 0%, 100% { filter: brightness(.8); } 50% { filter: brightness(1.15); } }
 @media (prefers-reduced-motion: reduce) { .glow.on { animation: none; } .glow { transition-duration: .01s !important; } }
+
+/* online turn timer */
+.awaybox { top: 108px; }
+#turnclock { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); z-index: 30; min-width: 34px; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.6); color: #f3e7b0; font: 700 15px/1.2 system-ui, sans-serif; text-align: center; pointer-events: none; }
+#turnclock.low { background: rgba(160,30,30,.85); color: #fff; }

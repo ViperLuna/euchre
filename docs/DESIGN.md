@@ -86,6 +86,12 @@ You may not lead trump unless trump has been **broken** or your hand is **all tr
 - Host is the server: if the host never returns the game is paused for everyone. Saves are per-browser; add export/import save files.
 - Saves are versioned and validated (reject corrupt/old saves gracefully).
 
+## Online turn timer (from Viper)
+- Host option in the online setup: Off / 20 / 30 / 45 (default) / 60 / 90 seconds per decision; locked once the room is open, saved with the online save.
+- When a seated, connected player's clock runs out, the computer chooses for them (same bot logic as empty seats, host's bot skill). Everyone gets a toast.
+- A player who times out and then still hasn't acted for a whole dealt hand (the next hand also times out) is marked "away": their clock drops to 8 s until they act, and the host gets a prompt: Replace with a bot (kicks them, a bot takes the seat) or Keep waiting. The automatic play of a last card doesn't count as acting.
+- Seated players see a small countdown (top centre) on their own turn, red in the last 5 s. The host's own seat is never timed. Empty seats and dropped players keep the existing bot / 5 s grace behavior.
+
 ## Open questions
 - Look and feel (default: clean felt table, mobile-first).
 - Bot difficulty levels (default: one decent bot first).

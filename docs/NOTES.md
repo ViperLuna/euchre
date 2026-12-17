@@ -15,7 +15,7 @@ See DESIGN.md for rules and architecture. Waiting on: look and feel, bot difficu
 
 ## Brummy reference (ViperLuna/Brummy, read-only reference; all work happens in this repo)
 Reusable ideas: `src/net/` (PeerJS transport, host-authoritative session, per-seat private views, disconnect/rejoin, host resume),
-`src/sounds.ts` + `src/audio.ts` + splash tap-to-start (audio unlock), sfx files (lift/down/shuffle), chat, turn timer, PWA files,
+`src/sounds.ts` + `src/audio.ts` + splash tap-to-start (audio unlock), sfx files (lift/down/shuffle), chat, PWA files,
 deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo.
 - Brummy's drag code switches sort to "mine" after an 8px move. Euchre must only switch if the card lands in a DIFFERENT slot.
 - Same Metered credential is already in Brummy's public repo; if quota is ever abused, rotate it and update both projects.
@@ -45,7 +45,7 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Export files: `{app:'euchre', format:1, kind:'solo'|'online', state, cfg | online:{hostName, level, guests:[{name,seat}]}}`. Loading an online file reopens a room; players rejoin by their old name. Wrong kind is refused with a clear message.
 - Test helper: `?profile=x` gives a tab its own saves; `?net=local` uses BroadcastChannel instead of PeerJS (works across tabs of one browser).
 - NOT verified here: real WebRTC through PeerJS + Metered (the sandbox can't reach them). First real test: host on PC, join on phone with mobile data.
-- Not built yet: chat, turn timer, host-chosen seat swapping after the start, "defend alone"/farmer's hand/no-ace redeal.
+- Not built yet: host-chosen seat swapping after the start, "defend alone"/farmer's hand/no-ace redeal.
 
 ## Chat (built)
 - Online games only (host, guests, spectators). 200 chars, whitespace collapsed, 1 message per 0.4 s per person (host-enforced). Messages go guest -> host -> everybody (the sender's echo carries `mine`). Not saved; cleared when you leave the room. Seat colors: team 1 blue, team 2 orange, spectators grey.
@@ -65,3 +65,4 @@ deploy workflow, and its CLAUDE.md/ROADMAP.md habit of keeping notes in the repo
 - Teleporting cards fix: the table's ResizeObserver used to snap every card to its destination on ANY stage resize, including a 3 px change when the top bar's text changed height mid-hand, so the card just played appeared to teleport. Now only real resizes (>= 4 px wide or >= 24 px tall) snap; small shifts animate normally.
 - Card keeper: when the score reaches the big card's number (6 of 6 for a 10-point game), the small card (4) flips face-up while swinging out toward the middle of the table (right on the left keeper, left on the right keeper), then slides UNDER the 6. From the next point on the 6 slides off to uncover the 4's pips. A jump past 6 does the flip-under first, then the slide-off.
 - Hand sort by suit: trump goes far left, then the other suits alternate colours as far as the hand allows (the suit next to trump is never its own colour while the other colour is in the hand). Before this, trump clubs was followed by spades.
+- Online turn timer: `HostSession.turnSecs` (host option, in lobby info and the online save), `Member.idleHand/away`, `noteTimedOut/noteActed`; `App.scheduleClock` (host runs the timeout and plays `botAction`), `renderAway` (host-only replace/keep prompt, `.awaybox`), `updateClock` (countdown pill `#turnclock`, uses `lobby.turnSecs` for guests). Guest auto-play of a last card is ignored as presence. NOTE: the host's own seat is not timed (it's the host's game; they can pause).

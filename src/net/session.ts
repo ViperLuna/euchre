@@ -10,7 +10,7 @@ export const GUEST_SEAT_ORDER = [1, 0, 2];
 export const MAX_SPECTATORS = 3;
 
 // ---------------------------------------------------------------- protocol
-export interface SeatInfo { kind: 'host' | 'guest' | 'bot'; name: string; connected: boolean }
+export interface SeatInfo { kind: 'host' | 'guest' | 'bot'; name: string; connected: boolean; /** timed out through a whole hand: short clock until they act again */ away?: boolean }
 export interface LobbyInfo {
   hostName: string;
   seats: SeatInfo[];
@@ -20,6 +20,8 @@ export interface LobbyInfo {
   you: { role: 'player' | 'spectator'; seat: number };
   /** host option: the next spectator in line is seated automatically when a seat opens */
   autoSeat: boolean;
+  /** host option: seconds a seated player gets per decision (0 = no limit) */
+  turnSecs: number;
 }
 
 export interface Step { view: PublicState; events: GameEvent[] }
@@ -57,7 +59,13 @@ export interface Member {
   /** seat in the game (0..2 for guests), -1 for spectators */
   seat: number;
   wantsSeat: boolean;
+  /** turn timer: hand number of their first unanswered timeout (cleared when they act) */
+  idleHand?: number;
+  away?: boolean;
 }
+
+/** how long an away player gets before the computer plays for them */
+export const AWAY_SECS = 8;
 
 export interface HostHooks {
   /** the roster or lobby changed */
@@ -85,6 +93,7 @@ export class HostSession {
   members: Member[] = [];
   started = false;
   autoSeat = false;
+  turnSecs = 0;
   private timer: ReturnType<typeof setInterval>;
   private pending = new Set<Conn>();
 
@@ -110,7 +119,7 @@ export class HostSession {
     const seats: SeatInfo[] = [0, 1, 2, 3].map((s) => {
       if (s === HOST_SEAT) return { kind: 'host', name: this.hostName, connected: true };
       const g = this.memberAt(s);
-      return g ? { kind: 'guest', name: g.name, connected: g.connected } : { kind: 'bot', name: '', connected: true };
+      return g ? { kind: 'guest', name: g.name, connected: g.connected, away: g.away || undefined } : { kind: 'bot', name: '', connected: true };
     });
     return {
       hostName: this.hostName,
@@ -119,6 +128,7 @@ export class HostSession {
       started: this.started,
       you: m ? { role: m.role, seat: m.seat } : { role: 'player', seat: HOST_SEAT },
       autoSeat: this.autoSeat,
+      turnSecs: this.turnSecs,
     };
   }
 
@@ -130,6 +140,20 @@ export class HostSession {
   restore(saved: { token: string; name: string; role: 'player' | 'spectator'; seat: number }[]): void {
     this.started = true;
     this.members = saved.filter((s) => s.role === 'player').map((s) => ({ token: s.token, name: s.name, role: 'player', seat: s.seat, conn: null, connected: false, lastSeen: this.now(), wantsSeat: false }));
+  }
+
+  /** a seated person acted for themselves: they're not away */
+  noteActed(m: Member): void {
+    const was = m.away;
+    m.idleHand = undefined; m.away = false;
+    if (was) { this.broadcastLobby(); this.hooks.onLobby(); }
+  }
+
+  /** the clock ran out on a seated person; true once a whole hand has gone by with no word from them */
+  noteTimedOut(m: Member, handNo: number): boolean {
+    if (m.idleHand === undefined) { m.idleHand = handNo; return false; }
+    if (handNo > m.idleHand && !m.away) { m.away = true; this.broadcastLobby(); this.hooks.onLobby(); return true; }
+    return false;
   }
 
   start(): void { this.started = true; this.broadcastLobby(); }

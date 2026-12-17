@@ -43,7 +43,7 @@ export const saveRules = (r: RuleSet): void => localStorage.setItem(RULES, JSON.
 // ---- online: the host's own save slot (separate from the solo one) and what a guest needs to walk back in
 const ONLINE = `euchre${NS}.save.online`;
 export interface OnlineSave {
-  v: 1; savedAt: number; code: string; hostName: string; level: BotLevel; autoSeat: boolean;
+  v: 1; savedAt: number; code: string; hostName: string; level: BotLevel; autoSeat: boolean; turnSecs?: number;
   members: MemberSave[]; state: GameState;
 }
 export function saveOnline(o: Omit<OnlineSave, 'v' | 'savedAt'>): void {

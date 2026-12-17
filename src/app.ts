@@ -8,7 +8,7 @@ import { PAUSE, barnClips, pointsClips } from './narration';
 import { audioPrefs, ding, saveAudioPrefs, sfx, speak, unlockAudio, whenQuiet, passSound } from './sounds';
 import { makeExportFile, parseExportFile } from './saves';
 import { clearLocal, clearOnline, clearJoin, loadLocal, loadOnline, loadJoin, loadName, loadRules, makeToken, prefs, saveJoin, saveLocal, saveName, saveOnline, savePrefs, saveRules, type LocalConfig } from './saves';
-import { GuestSession, HostSession, HOST_SEAT, type LobbyInfo, type Member, type Step as NetStep } from './net/session';
+import { GuestSession, HostSession, HOST_SEAT, AWAY_SECS, type LobbyInfo, type Member, type Step as NetStep } from './net/session';
 import { hostEndpoint, normalizeCode } from './net/transport';
 import { Table, type SortMode, type UiState } from './ui/table';
 import { Chat } from './ui/chat';
@@ -59,9 +59,12 @@ export class App {
   private guest: GuestSession | null = null;
   private lobby: LobbyInfo | null = null;
   private lobbyOpen = false;
+  private clockKey = '';
+  private clockStart = 0;
   private net = { name: '', token: '', code: '', spectate: false, rules: CLASSIC_RULES as RuleSet, level: 'normal' as BotLevel };
 
   constructor() {
+    window.setInterval(() => this.updateClock(), 250);
     this.ui = {
       sort: prefs.sort, customOrder: prefs.customOrder, selected: null, drag: null, shownTrick: [], shownTrickNo: 0, sweepTo: null,
       names: [0, 1, 2, 3].map((i) => `Player ${i + 1}`), oppCards: true, interactive: false, turnSeat: null, hideUpcard: false, reveal: null, spawnFrom: null, deckHold: false, deckExit: false, upDown: false, upHeld: false, upGone: false, discardFly: null,
@@ -96,7 +99,7 @@ export class App {
     if (j && !hostFirst) { void this.joinRoom(j.code, j.name, j.spectate, j.token, true); this.openBusy('Getting back into your game…'); return; }
     if (o && o.state.phase !== 'gameOver') {
       saveName(o.hostName);
-      void this.createRoom({ rules: o.state.rules, level: o.level, hostName: o.hostName, autoSeat: o.autoSeat, restore: o });
+      void this.createRoom({ rules: o.state.rules, level: o.level, hostName: o.hostName, autoSeat: o.autoSeat, turnSecs: o.turnSecs ?? 0, restore: o });
       return;
     }
     const f = loadLocal();
@@ -176,7 +179,7 @@ export class App {
     if (this.role === 'host' && this.host) {
       if (this.game.phase === 'gameOver') clearOnline();
       else saveOnline({
-        code: this.host.code, hostName: this.host.hostName, level: this.net.level, autoSeat: this.host.autoSeat, state: this.game,
+        code: this.host.code, hostName: this.host.hostName, level: this.net.level, autoSeat: this.host.autoSeat, turnSecs: this.host.turnSecs, state: this.game,
         members: this.host.members.filter((m) => m.role === 'player').map((m) => ({ token: m.token, name: m.name, role: m.role, seat: m.seat })),
       });
     } else if (this.role === 'local') {
@@ -193,6 +196,10 @@ export class App {
   private remoteAction(seat: number, a: Action): void {
     if (this.role !== 'host') return;
     if (a.type !== 'next' && a.seat !== seat) return; // nobody plays someone else's cards
+    const who = this.host?.memberAt(seat);
+    // the automatic play of a last card isn't the person being there
+    const auto = a.type === 'play' && this.game.hands[seat]?.length === 1;
+    if (who && !auto) this.host?.noteActed(who);
     if (a.type === 'next' && this.game.phase !== 'handOver') return; // someone else already started the next hand
     this.commit(a.type === 'next' ? { type: 'next', seat: seat as Seat } : a, seat);
   }
@@ -388,7 +395,7 @@ export class App {
     if (this.role === 'guest' || !ACTIVE.includes(g.phase) || g.turn === this.cfg.human) return;
     // online: a connected person at that seat decides for themselves; an empty seat is a bot; a dropped player gets a few seconds' grace
     const m = this.role === 'host' ? this.host?.memberAt(g.turn) : undefined;
-    if (m?.connected) return;
+    if (m?.connected) { this.scheduleClock(m); return; }
     const seat = g.turn;
     const extra = m ? GRACE_MS : 0;
     this.botTimer = window.setTimeout(() => {
@@ -397,6 +404,64 @@ export class App {
       if (this.host?.memberAt(seat)?.connected) return;
       this.dispatch(botAction(cur, seat, this.cfg.level));
     }, (650 + Math.random() * 450) / this.speed + extra);
+  }
+
+  /** online turn timer: a connected person who sits on their turn gets played for by the computer */
+  private scheduleClock(m: Member): void {
+    const host = this.host;
+    if (!host || !host.turnSecs) return;
+    const g = this.game, seat = g.turn, handNo = g.handNo;
+    const secs = m.away ? Math.min(AWAY_SECS, host.turnSecs) : host.turnSecs;
+    this.botTimer = window.setTimeout(() => {
+      const cur = this.game;
+      if (!ACTIVE.includes(cur.phase) || cur.turn !== seat || cur.handNo !== handNo || this.busy || this.queue.length) return;
+      const who = host.memberAt(seat);
+      if (!who?.connected) return;
+      const asked = host.noteTimedOut(who, handNo);
+      this.toast(`${who.name} ran out of time. The computer played for them.`);
+      this.dispatch(botAction(cur, seat, this.cfg.level));
+      if (asked) this.renderAway();
+    }, secs * 1000 / this.speed);
+  }
+
+  /** host only: someone has sat through a whole hand without moving */
+  private renderAway(): void {
+    const stage = $('stage');
+    stage.querySelector('.awaybox')?.remove();
+    if (this.role !== 'host' || !this.host) return;
+    const away = this.host.players.filter((m) => m.away);
+    if (!away.length) return;
+    const box = document.createElement('div');
+    box.className = 'awaybox requests';
+    for (const m of away) {
+      const row = document.createElement('div'); row.className = 'panel';
+      row.innerHTML = `<b>${this.esc(m.name)}</b> hasn't played a whole hand. `;
+      const rep = document.createElement('button'); rep.className = 'btn primary'; rep.textContent = 'Replace with a bot';
+      rep.onclick = () => { this.host?.kick(m, 'The host replaced you with a bot because you were away.'); this.renderAway(); this.scheduleBot(); };
+      const keep = document.createElement('button'); keep.className = 'btn'; keep.textContent = 'Keep waiting';
+      keep.onclick = () => { this.host?.noteActed(m); this.renderAway(); };
+      row.append(rep, keep); box.append(row);
+    }
+    stage.append(box);
+  }
+
+  /** the countdown on your own turn */
+  private updateClock(): void {
+    const el = document.getElementById('turnclock');
+    const secs = this.role === 'host' ? this.host?.turnSecs : this.role === 'guest' ? this.lobby?.turnSecs : 0;
+    const me = this.cfg.human;
+    const show = !!secs && !!this.game && this.canAct() && !this.paused && me !== null;
+    if (!show) { if (el) el.remove(); this.clockKey = ''; return; }
+    const g = this.game;
+    const key = `${g.handNo}:${g.trickNo}:${g.phase}:${g.turn}:${g.passed}:${g.trick.length}`;
+    if (key !== this.clockKey) { this.clockKey = key; this.clockStart = Date.now(); }
+    const away = this.role === 'host' ? this.host?.memberAt(me!)?.away : this.lobby?.seats[me!]?.away;
+    const total = away ? Math.min(AWAY_SECS, secs!) : secs!;
+    const left = Math.max(0, Math.ceil(total - (Date.now() - this.clockStart) / 1000));
+    let c = el;
+    if (!c) { c = document.createElement('div'); c.id = 'turnclock'; $('stage').append(c); }
+    c.textContent = String(left);
+    c.classList.toggle('low', left <= 5);
   }
 
   // ------------------------------------------------------------------ input
@@ -616,7 +681,7 @@ export class App {
   }
 
   /** Open a room. With `restore`, reopen a game that was in progress (same code if the broker lets us). */
-  private async createRoom(opts: { rules: RuleSet; level: BotLevel; hostName: string; autoSeat: boolean; restore?: ReturnType<typeof loadOnline> }): Promise<void> {
+  private async createRoom(opts: { rules: RuleSet; level: BotLevel; hostName: string; autoSeat: boolean; turnSecs: number; restore?: ReturnType<typeof loadOnline> }): Promise<void> {
     this.openBusy(opts.restore ? 'Reopening your room…' : 'Opening a room…');
     let ep;
     try { ep = await hostEndpoint(this.netKind(), opts.restore?.code); }
@@ -637,6 +702,7 @@ export class App {
       onChat: (name, seat, text) => this.onChatLine(name, seat, text),
     });
     this.host.autoSeat = opts.autoSeat;
+    this.host.turnSecs = opts.turnSecs;
     if (opts.restore) {
       const sv = opts.restore;
       this.host.restore(sv.members);
@@ -781,7 +847,7 @@ export class App {
   /** the host's floating "wants a seat" prompts */
   private renderRequests(): void {
     const stage = $('stage');
-    stage.querySelector('.requests')?.remove();
+    stage.querySelector('.requests:not(.awaybox)')?.remove();
     if (this.role !== 'host' || !this.host || this.host.autoSeat) return;
     const asking = this.host.spectators.filter((m) => m.wantsSeat);
     if (!asking.length || this.host.freeSeats().length === 0) return;
@@ -838,7 +904,7 @@ export class App {
       if (!r.ok) { this.toast(r.error); return; }
       const o = r.file.online!;
       void this.createRoom({
-        rules: r.file.state.rules, level: o.level, hostName: o.hostName, autoSeat: false,
+        rules: r.file.state.rules, level: o.level, hostName: o.hostName, autoSeat: false, turnSecs: 0,
         restore: { v: 1, savedAt: Date.now(), code: '', hostName: o.hostName, level: o.level, autoSeat: false, state: r.file.state,
           members: o.guests.map((g) => ({ token: makeToken(), name: g.name, role: 'player' as const, seat: g.seat })) },
       });
@@ -878,6 +944,7 @@ export class App {
       <h3>Room</h3>
       <label class="field"><span>Bot skill</span><select data-n="level">${(['easy', 'normal', 'hard'] as BotLevel[]).map((l) => `<option ${this.net.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field"><span>Seat the next spectator automatically<small>When a seat opens, the first spectator who asked sits down. Off: you decide.</small></span><input type="checkbox" data-n="autoSeat"/></label>
+      <label class="field"><span>Turn timer<small>If a player doesn't move in time, the computer plays for them. After a whole hand of that, you can swap them for a bot.</small></span><select data-n="turnSecs">${[[0, 'Off'], [20, '20 seconds'], [30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds'], [90, '90 seconds']].map(([v, l]) => `<option value="${v}" ${v === 45 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" style="margin-top:14px"><button class="btn" data-a="cancel">Cancel</button><button class="btn primary" data-a="open">Open room</button></div>`);
     const readOpts = () => {
       const rules: RuleSet = { ...r };
@@ -889,7 +956,8 @@ export class App {
       const name = (s.querySelector('[data-n="name"]') as HTMLInputElement).value.trim() || 'Host';
       const level = (s.querySelector('[data-n="level"]') as HTMLSelectElement).value as BotLevel;
       const autoSeat = (s.querySelector('[data-n="autoSeat"]') as HTMLInputElement).checked;
-      return { rules, name, level, autoSeat };
+      const turnSecs = Number((s.querySelector('[data-n="turnSecs"]') as HTMLSelectElement).value);
+      return { rules, name, level, autoSeat, turnSecs };
     };
     s.onclick = (e) => {
       const a = (e.target as HTMLElement).dataset.a;
@@ -898,11 +966,11 @@ export class App {
       if (a === 'loadfile') { this.importOnline(); return; }
       if (a === 'resume' && saved) {
         saveName(saved.hostName);
-        void this.createRoom({ rules: saved.state.rules, level: saved.level, hostName: saved.hostName, autoSeat: saved.autoSeat, restore: saved });
+        void this.createRoom({ rules: saved.state.rules, level: saved.level, hostName: saved.hostName, autoSeat: saved.autoSeat, turnSecs: saved.turnSecs ?? 0, restore: saved });
       } else if (a === 'open') {
         const o = readOpts();
         saveRules(o.rules); saveName(o.name);
-        void this.createRoom({ rules: o.rules, level: o.level, hostName: o.name, autoSeat: o.autoSeat });
+        void this.createRoom({ rules: o.rules, level: o.level, hostName: o.name, autoSeat: o.autoSeat, turnSecs: o.turnSecs });
       }
     };
   }

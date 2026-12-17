@@ -22,3 +22,4 @@
 
 - [x] House rules: Farmer's hand, Ace no face (3 variants), Partner's Best (ace-no-face 'offsuit' wording to confirm).
 - [x] Last-trick peek: ↶ button in the top bar (appears once a trick has been taken), shows the previous trick from your seat's view (you at the bottom), winner highlighted, leader marked.
+- [x] Online turn timer (host option, default 45 s): computer plays for a timed-out player; after a whole hand idle the player is marked away (8 s clock) and the host can replace them with a bot. Needs a real multi-device test.

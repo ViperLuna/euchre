@@ -166,3 +166,20 @@ describe('chat', () => {
     expect(r.chat.length).toBe(3); // hello, Wat, one: the blank line was dropped
   });
 });
+
+describe('turn timer bookkeeping', () => {
+  it('a player becomes away only after a whole hand without acting, and acting clears it', async () => {
+    const r = await rig();
+    const a = await join(r, 'Ann', 'ta'); r.host.turnSecs = 30;
+    const m = r.host.memberAt(1)!;
+    expect(r.host.noteTimedOut(m, 4)).toBe(false); // first miss
+    expect(r.host.noteTimedOut(m, 4)).toBe(false); // same hand
+    expect(r.host.noteTimedOut(m, 5)).toBe(true);  // a full hand later
+    await wait();
+    expect(a.lobby!.seats[1].away).toBe(true);
+    expect(a.lobby!.turnSecs).toBe(30);
+    r.host.noteActed(m); await wait();
+    expect(a.lobby!.seats[1].away).toBeUndefined();
+    expect(r.host.noteTimedOut(m, 6)).toBe(false);
+  });
+});

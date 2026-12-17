@@ -85,13 +85,21 @@ export function sortHand(cards: number[], mode: SortMode, trump: Suit | null, cu
   const eff = (c: number): Suit => (trump ? effSuit(c, trump) : suitOf(c));
   const arr = cards.slice();
   if (mode === 'suit') {
+    // Trump goes to the far left. The suits after it alternate colours as far as the hand allows (so a trump suit is
+    // never followed by a suit of its own colour while the other colour is in the hand).
+    const present = suitOrder.filter((su) => arr.some((c) => eff(c) === su));
+    const red = (su: Suit) => su === 'H' || su === 'D';
+    const order: Suit[] = [];
+    let rest = present.slice();
+    if (trump && rest.includes(trump)) { order.push(trump); rest = rest.filter((su) => su !== trump); }
+    while (rest.length) {
+      const prev = order[order.length - 1];
+      const next = (prev !== undefined && rest.find((su) => red(su) !== red(prev))) || rest[0];
+      order.push(next); rest = rest.filter((su) => su !== next);
+    }
     arr.sort((a, b) => {
       const sa = eff(a), sb = eff(b);
-      if (sa !== sb) {
-        if (trump && sa === trump) return -1;
-        if (trump && sb === trump) return 1;
-        return suitOrder.indexOf(sa) - suitOrder.indexOf(sb);
-      }
+      if (sa !== sb) return order.indexOf(sa) - order.indexOf(sb);
       return strength(b) - strength(a);
     });
   } else {

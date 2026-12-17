@@ -9,7 +9,7 @@ body { position: fixed; inset: 0; }
 #app { position: absolute; inset: 0; display: flex; flex-direction: column; height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: radial-gradient(ellipse at 50% 40%, var(--felt) 0%, var(--felt-dark) 75%); user-select: none; -webkit-user-select: none; touch-action: none; }
-#hud { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 48px; background: rgba(0,0,0,.28); z-index: 5; }
+#hud { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 56px; background: rgba(0,0,0,.28); z-index: 5; }
 #caption { flex: none; height: 24px; text-align: center; font-size: 14px; color: var(--gold); line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #controls { position: absolute; left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }

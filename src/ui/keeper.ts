@@ -33,9 +33,11 @@ export interface KeeperPose {
 export function keeperPoseFor(target: number, score: number): KeeperPose {
   const { big, small } = keeperPlan(target);
   const s = Math.max(0, Math.min(target, score));
-  if (small === null || s <= big) {
+  if (small === null || s < big) {
     return { bottom: big, bottomIs: 'big', cover: small, coverFaceUp: false, shown: s, pose: POSES[big][s] };
   }
+  // At the big card's own number (6 of 6) the small card has been flipped over and tucked UNDER it: the big card, face-up,
+  // lies on top showing all its pips. From there it slides off to uncover the small card's pips, one per point.
   const k = s - big;
   return { bottom: small, bottomIs: 'small', cover: big, coverFaceUp: true, shown: k, pose: POSES[small][k] };
 }
@@ -128,7 +130,13 @@ export class Keeper {
   set(target: number, score: number, inBarn: boolean, force = false): void {
     if (!force && this.target === target && this.last.score === score && this.last.barn === inBarn) return;
     const bigIsBottom = keeperPoseFor(target, score).bottomIs === 'big';
-    // crossing between the two sets: square the cards up, flip, then slide again from the new arrangement
+    // reaching the big card's number: the small card flips over and slides under it, in one go
+    if (this.bigWasBottom === true && !bigIsBottom && this.target === target && !inBarn && keeperPlan(target).small !== null) {
+      this.flipUnder(target, score, inBarn);
+      this.bigWasBottom = false;
+      return;
+    }
+    // (any other crossing: square the cards up, flip, then slide again from the new arrangement)
     if (this.bigWasBottom !== null && this.bigWasBottom !== bigIsBottom && this.target === target && !inBarn) {
       window.clearTimeout(this.timer);
       const rest = `translate(${this.base.keeperX}px, 0px) rotate(0deg)`;
@@ -142,6 +150,27 @@ export class Keeper {
     }
     this.bigWasBottom = bigIsBottom;
     this.apply(target, score, inBarn);
+  }
+
+  /**
+   * The small card (lying face-down beside the big one) flips over while it swings further out towards the middle of
+   * the table, then slides back in UNDER the big card. If the score jumped past the big number, the big card then slides
+   * off to show the new points. Left and right keepers mirror each other.
+   */
+  private flipUnder(target: number, score: number, inBarn: boolean): void {
+    window.clearTimeout(this.timer);
+    const { cw, mirrorX, mirrorY } = this.opts;
+    const s = cw / 100, sx = mirrorX ? -1 : 1, sy = mirrorY ? -1 : 1;
+    const { big } = keeperPlan(target);
+    // step 1: the small card goes face-up and swings clear of the big card (it stays on top of it for now)
+    this.small.classList.remove('down');
+    this.small.style.zIndex = '3';
+    this.small.style.transform = `translate(${this.base.keeperX + -150 * s * sx}px, ${-60 * s * sy}px) rotate(0deg)`;
+    // step 2: it slides under the big card (the big card moves in front of it), landing in the face-up arrangement
+    this.timer = window.setTimeout(() => {
+      this.apply(target, Math.min(score, big), inBarn);
+      if (score > big) this.timer = window.setTimeout(() => this.apply(target, score, inBarn), 650);
+    }, 520);
   }
 
   private apply(target: number, score: number, inBarn: boolean): void {
